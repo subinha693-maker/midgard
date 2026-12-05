@@ -128,7 +128,7 @@ export class Runner {
     const node = this.scene.nodes[this.pos.index];
     if (node?.type !== 'battle') throw new Error('지금은 전투가 아님');
     for (const e of effects) applyEffect(this.state, e);
-    this.state.battles[node.battleId] = result;
+    this.state.battles[node.record ?? node.battleId] = result;
     const target = node.goto[result];
     if (target) this.jump(target);
     else this.pos.index++;

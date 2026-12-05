@@ -54,7 +54,8 @@ export interface ChoiceOption {
 export type Node =
   | { type: 'line'; speaker: string; text: string; inner?: boolean }
   | { type: 'choice'; prompt?: string; options: ChoiceOption[] }
-  | { type: 'battle'; battleId: string; goto: Partial<Record<BattleResult, string>> }
+  /** record: battles 에 기록할 이름 (생략하면 battleId). 같은 장면의 난이도 버전을 한 이름으로 기록할 때 */
+  | { type: 'battle'; battleId: string; record?: string; goto: Partial<Record<BattleResult, string>> }
   | { type: 'branch'; cases: { if: Condition; goto: string }[]; else: string }
   | { type: 'effect'; effect: Effect }
   | { type: 'goto'; scene: string }

@@ -3,7 +3,7 @@ import { ConditionError, compileCondition, evalCondition } from '../src/engine/c
 import { placeholderScene, Runner, validateScenes } from '../src/engine/runner';
 import { listSlots, loadSlot, saveSlot, type KV } from '../src/engine/save';
 import { applyEffect, createInitialState, topRouteChar } from '../src/engine/state';
-import { SCENES, START_SCENE } from '../src/data/index';
+import { SCENES, TEST_START_SCENE } from '../src/data/index';
 import type { Scene } from '../src/engine/types';
 
 describe('조건식', () => {
@@ -135,9 +135,9 @@ describe('실제 데이터', () => {
   });
 
   it('테스트 씬을 처음부터 끝까지 돌릴 수 있다 (첫 선택지만 고름)', () => {
-    const r = new Runner(SCENES, createInitialState(), { scene: START_SCENE, index: 0 });
+    const r = new Runner(SCENES, createInitialState(), { scene: TEST_START_SCENE, index: 0 });
     let d = r.current();
-    for (let i = 0; i < 100 && d.kind !== 'end'; i++) {
+    for (let i = 0; i < 3000 && d.kind !== 'end'; i++) {
       if (d.kind === 'choice') {
         // 전투 메뉴에서는 마지막 '그만하기' 를 고른다
         const o = d.scene.id === 'test_04_battles' ? d.options.at(-1)! : d.options[0];
@@ -147,7 +147,9 @@ describe('실제 데이터', () => {
       else d = r.advance();
     }
     expect(d.kind).toBe('end');
-    expect(r.state.affection.gojo).toBe(5);
+    expect(r.state.choices.test_bow).toBe('bow');
+    expect(r.state.choices.greeting).toBe('polite'); // 테스트 씬 뒤 챕터 1부터 7까지 이어짐
+    expect(r.pos.scene).toContain('ch08_01');
   });
 
   it('가문 쪽 선택이면 숨은 선택지 → 가문 분기', () => {

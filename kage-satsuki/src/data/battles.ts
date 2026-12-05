@@ -85,6 +85,31 @@ export const ENEMIES = {
     stealthResistance: 'immune',
     lines: { stealthFail: '보이지 않아도, 냄새는 나는군.' }, // TODO 대사 검수
   },
+  kaizo: {
+    name: '개조인간',
+    hp: 85,
+    parts: ['머리', '목', '몸통', '팔', '다리'],
+    weakParts: ['목', '몸통'],
+    moves: [
+      { name: '부풀어 오른 팔', power: 15, weight: 2 },
+      { name: '물어뜯기', power: 19 },
+    ],
+    stealthResistance: 'none',
+    lines: { defeated: '일그러진 몸이 천천히 무너져 내렸다.' }, // TODO 대사 검수
+  },
+  intruder: {
+    name: '정체 모를 침입자',
+    hp: 110,
+    parts: ['머리', '목', '몸통', '팔', '다리'],
+    shiftEvery: 4,
+    moves: [
+      { name: '주력 탄', power: 16, weight: 2 },
+      { name: '근접 타격', power: 20 },
+    ],
+    stealthResistance: 'none',
+    counterChance: 0.2,
+    counterPower: 14,
+  },
 } satisfies Record<string, EnemyDef>;
 
 const IF_BLACK = {
@@ -119,5 +144,80 @@ export const BATTLES: BattleDef[] = [
     extraActions: [IF_BLACK],
   },
 ];
+
+// ── 1차 아크 (챕터 1~7) ──
+BATTLES.push(
+  {
+    id: 'ch2_tutorial',
+    title: '첫 임무 · 폐건물',
+    enemy: ENEMIES.lesser_curse,
+    mode: 'defeat',
+    cannotLose: true,
+    intro: [
+      '튜토리얼: 「은기척골」로 기척을 지우면 다음 공격이 기습이 된다.',
+      '쿨다운 동안에는 「해부도 보기」로 약점을 찾아 베어라.',
+    ],
+  },
+  {
+    id: 'ch3_outer',
+    title: '소년원 외곽',
+    enemy: { ...ENEMIES.lesser_curse, hp: 70 },
+    mode: 'defeat',
+    intro: ['장막 바깥으로 흘러나온 하급 주령들. 정리해야 한다.'], // TODO 대사 검수
+  },
+  {
+    id: 'ch3_sukuna',
+    title: '스쿠나 앞',
+    enemy: ENEMIES.sukuna,
+    mode: 'survive',
+    turns: 6,
+    intro: ['칼을 뽑았다. 6턴을 버텨라.'],
+    extraActions: [IF_BLACK],
+  },
+  {
+    id: 'ch3_sukuna_easy',
+    title: '스쿠나 앞 · 후퇴',
+    enemy: ENEMIES.sukuna_easy,
+    mode: 'survive',
+    turns: 6,
+    intro: ['후시구로를 끌고 거리를 벌린다. 6턴을 버텨라.'],
+  },
+  {
+    id: 'ch4_maki',
+    title: '마키와 대련',
+    enemy: ENEMIES.maki_spar,
+    mode: 'defeat',
+    intro: ['목검 대신 진검. 마키는 봉을 고쳐 쥔다.'], // TODO 대사 검수
+  },
+  {
+    id: 'ch4_maki_sword',
+    title: '마키와 대련 · 칼 하나로',
+    enemy: ENEMIES.maki_spar,
+    mode: 'defeat',
+    disabledActions: ['stealth'],
+    intro: ['은기척골은 쓰지 않는다. 칼 하나로만.'],
+  },
+  {
+    id: 'ch5_junpei',
+    title: '개조인간 저지',
+    enemy: ENEMIES.kaizo,
+    mode: 'defeat',
+    intro: ['집 앞 골목, 사람이었던 무언가가 몸을 일으킨다.'], // TODO 대사 검수
+  },
+  {
+    id: 'ch6',
+    title: '미와 카스미',
+    enemy: ENEMIES.miwa,
+    mode: 'defeat',
+    intro: ['발밑에 원이 그려진다. 간이영역 — 들어가면 베인다.', '은기척골은 원 안에서 통하지 않는다. 해부도로 빈틈을 읽어라.'],
+  },
+  {
+    id: 'ch6_vault',
+    title: '침입자 저지',
+    enemy: ENEMIES.intruder,
+    mode: 'defeat',
+    intro: ['장막 틈으로 스며든 낯선 주력. 고전 깊은 곳으로 향하고 있다.'], // TODO 대사 검수
+  },
+);
 
 export const findBattle = (id: string) => BATTLES.find((b) => b.id === id);

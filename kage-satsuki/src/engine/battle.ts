@@ -71,6 +71,8 @@ export interface BattleDef {
   extraActions?: ExtraAction[];
   /** 사츠키 체력 (기본 100) */
   playerHp?: number;
+  /** 이 전투에서 쓸 수 없는 행동 (예: 칼만 쓰는 대련은 ['stealth']) */
+  disabledActions?: Action['type'][];
 }
 
 /** 수치 (조정은 여기서) */
@@ -173,6 +175,13 @@ export function availableActions(b: BattleState, gs: GameState): ActionInfo[] {
       note: b.gauge >= TUNING.gauge.max ? undefined : `${Math.floor(b.gauge)}%`,
     },
   ];
+  const off = b.def.disabledActions ?? [];
+  for (const a of list) {
+    if (off.includes(a.action)) {
+      a.enabled = false;
+      a.note = '쓰지 않기로 함';
+    }
+  }
   (b.def.extraActions ?? []).forEach((x, index) => {
     if (b.usedExtra.includes(index)) return;
     if (x.onTurn === 'last' && b.turn !== b.def.turns) return;
@@ -206,6 +215,7 @@ function hitEnemy(b: BattleState, dmg: number) {
 /** 플레이어 행동 하나 → 적 행동 → 턴 넘김. 로그는 b.log 에 쌓인다. */
 export function act(b: BattleState, a: Action, gs: GameState, rng: Rng = Math.random): BattleState {
   if (b.result) return b;
+  if (b.def.disabledActions?.includes(a.type)) return b;
   const e = b.def.enemy;
   const r = e.stealthResistance;
   const L = (s: string) => b.log.push(s);
