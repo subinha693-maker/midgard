@@ -116,7 +116,7 @@ export class App {
     this.portrait = h('div.portrait');
     this.nameplate = h('div.nameplate');
     this.textEl = h('div.text');
-    this.dialog = h('div.dialog', {}, this.nameplate, this.textEl, h('div.next-mark', {}, '▼'));
+    this.dialog = h('div.dialog', {}, this.portrait, this.nameplate, this.textEl, h('div.next-mark', {}, '▼'));
     this.layer = h('div.layer');
     this.chapterEl = h('div.banner-title');
     this.badgeEl = h('div.badge');
@@ -143,7 +143,6 @@ export class App {
       { onclick: () => this.onTap() },
       this.bgImg,
       petals(),
-      this.portrait,
       this.dialog,
       this.layer,
       top,
@@ -263,6 +262,7 @@ export class App {
     this.dialog.classList.toggle('narration', !speaker);
 
     // 초상화: 그림이 있으면 그림, 없으면 이름표 색 박스
+    this.dialog.classList.toggle('with-portrait', !!ch && !inner);
     if (ch && !inner) {
       this.portrait.style.display = '';
       this.portrait.style.background = `linear-gradient(180deg, ${ch.color}99, rgba(28, 18, 14, 0.92))`;
