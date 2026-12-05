@@ -11,6 +11,7 @@ import { BATTLE_RESULTS, type BattleResult, type GameState } from '../engine/typ
 import { openDebugPanel } from './debugPanel';
 import { clear, h } from './dom';
 import { mountBattle } from './battleView';
+import { mountTraining, notebookView } from './trainingView';
 import { iconEl, petals } from './decor';
 import { statusView } from './statusView';
 
@@ -163,6 +164,7 @@ export class App {
           'div.menu',
           {},
           h('button', { onclick: () => { close(); this.openStatus(); } }, '지금 상태'),
+          h('button', { onclick: () => { close(); this.openNotebook(); } }, '인물 수첩'),
           h('button', { onclick: () => { close(); this.openDebugInGame(); } }, '디버그 메뉴'),
           h('button', {
             onclick: () => {
@@ -241,6 +243,11 @@ export class App {
         );
         break;
       }
+      case 'training':
+        this.dialog.classList.add('dim');
+        this.layer.classList.add('active');
+        mountTraining(this.layer, d.period, this.runner!.state, () => this.render(this.runner!.finishTraining()));
+        break;
       case 'summary':
         this.dialog.classList.add('dim');
         this.layer.classList.add('active');
@@ -429,6 +436,14 @@ export class App {
     const st = this.runner.state;
     this.modal((close) =>
       h('div.panel', {}, h('h2', {}, '지금 상태'), statusView(st), h('div.btn-row', {}, h('button', { onclick: close }, '닫기'))),
+    );
+  }
+
+  private openNotebook() {
+    if (!this.runner) return;
+    const st = this.runner.state;
+    this.modal((close) =>
+      h('div.panel', {}, h('h2', {}, '인물 수첩'), notebookView(st), h('div.btn-row', {}, h('button', { onclick: close }, '닫기'))),
     );
   }
 

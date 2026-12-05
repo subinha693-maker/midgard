@@ -1,7 +1,15 @@
 // 전투 데이터. 씬의 battle 노드가 battleId 로 여기서 찾는다.
 // 대사는 오리지널. 원작 대사가 아닌 것만 넣는다. 빈 곳은 // TODO 대사 검수
 
-import type { BattleDef, EnemyDef } from '../engine/battle';
+import type { AllyDef, BattleDef, EnemyDef } from '../engine/battle';
+import type { CharId } from '../engine/types';
+import { TRAINING } from './training';
+
+/** 지원 요청 동료 (문장은 training.ts 의 인물 데이터) */
+const ally = (id: CharId): AllyDef => {
+  const p = TRAINING.people.find((x) => x.id === id)!;
+  return { id, name: p.name, text: p.support };
+};
 
 const BODY = ['머리', '목', '몸통', '팔', '다리'];
 
@@ -110,6 +118,20 @@ export const ENEMIES = {
     counterChance: 0.2,
     counterPower: 14,
   },
+  special_grade: {
+    name: '특급 주령',
+    portrait: '하나미',
+    hp: 160,
+    parts: ['머리', '어깨', '몸통', '팔', '다리'],
+    weakParts: ['머리', '몸통'],
+    shiftEvery: 4,
+    moves: [
+      { name: '뿌리 채찍', power: 15, weight: 2 },
+      { name: '꽃밭', power: 11 },
+    ],
+    stealthResistance: 'half',
+    domain: { name: '꽃이 피는 땅', every: 4, power: 34 }, // TODO 대사 검수
+  },
 } satisfies Record<string, EnemyDef>;
 
 const IF_BLACK = {
@@ -131,9 +153,24 @@ export const BATTLES: BattleDef[] = [
     cannotLose: true,
     intro: ['폐건물 복도 끝에서 주령이 몸을 일으킨다. (질 수 없는 전투)'],
   },
-  { id: 'test_maki', title: '마키와 대련', enemy: ENEMIES.maki_spar, mode: 'defeat', intro: ['"봐주지 않는다."'] }, // TODO 대사 검수
+  { id: 'test_maki', title: '마키와 대련', enemy: ENEMIES.maki_spar, mode: 'defeat', recommendVow: 'no_stealth', intro: ['"봐주지 않는다."'] }, // TODO 대사 검수
   { id: 'test_miwa', title: '미와 카스미', enemy: ENEMIES.miwa, mode: 'defeat', intro: ['발밑에 원이 그려진다. 간이영역.'] },
   { id: 'test_mahito', title: '마히토 분신', enemy: ENEMIES.mahito_clone, mode: 'defeat', intro: ['기분 나쁘게 웃는 형체가 다가온다.'] }, // TODO 대사 검수
+  {
+    id: 'test_domain',
+    title: '특급 주령 · 영역전개',
+    enemy: ENEMIES.special_grade,
+    mode: 'defeat',
+    intro: ['4턴마다 영역전개가 온다. 간이영역이 없으면 피할 수 없다.'],
+  },
+  {
+    id: 'test_support',
+    title: '지원 요청 시험 (하급 주령)',
+    enemy: { ...ENEMIES.lesser_curse, hp: 120 },
+    mode: 'defeat',
+    allies: [ally('itadori'), ally('fushiguro'), ally('kugisaki'), ally('maki'), ally('gojo'), ally('nanami')],
+    intro: ['호감도 40 이상인 동료에게 전투당 1회 지원을 부탁할 수 있다.'],
+  },
   {
     id: 'test_sukuna',
     title: '스쿠나 앞에서 버티기',
@@ -153,6 +190,8 @@ BATTLES.push(
     enemy: ENEMIES.lesser_curse,
     mode: 'defeat',
     cannotLose: true,
+    noVow: true,
+    allies: [ally('itadori'), ally('fushiguro'), ally('kugisaki')],
     intro: [
       '튜토리얼: 「은기척골」로 기척을 지우면 다음 공격이 기습이 된다.',
       '쿨다운 동안에는 「해부도 보기」로 약점을 찾아 베어라.',
@@ -163,6 +202,7 @@ BATTLES.push(
     title: '소년원 외곽',
     enemy: { ...ENEMIES.lesser_curse, hp: 70 },
     mode: 'defeat',
+    allies: [ally('fushiguro'), ally('kugisaki')],
     intro: ['장막 바깥으로 흘러나온 하급 주령들. 정리해야 한다.'], // TODO 대사 검수
   },
   {
@@ -187,6 +227,7 @@ BATTLES.push(
     title: '마키와 대련',
     enemy: ENEMIES.maki_spar,
     mode: 'defeat',
+    recommendVow: 'no_stealth',
     intro: ['목검 대신 진검. 마키는 봉을 고쳐 쥔다.'], // TODO 대사 검수
   },
   {
@@ -195,6 +236,7 @@ BATTLES.push(
     enemy: ENEMIES.maki_spar,
     mode: 'defeat',
     disabledActions: ['stealth'],
+    noVow: true,
     intro: ['은기척골은 쓰지 않는다. 칼 하나로만.'],
   },
   {
@@ -202,6 +244,7 @@ BATTLES.push(
     title: '개조인간 저지',
     enemy: ENEMIES.kaizo,
     mode: 'defeat',
+    allies: [ally('itadori')],
     intro: ['집 앞 골목, 사람이었던 무언가가 몸을 일으킨다.'], // TODO 대사 검수
   },
   {
@@ -209,6 +252,8 @@ BATTLES.push(
     title: '미와 카스미',
     enemy: ENEMIES.miwa,
     mode: 'defeat',
+    allies: [ally('maki'), ally('itadori')],
+    recommendVow: 'no_defend',
     intro: ['발밑에 원이 그려진다. 간이영역 — 들어가면 베인다.', '은기척골은 원 안에서 통하지 않는다. 해부도로 빈틈을 읽어라.'],
   },
   {

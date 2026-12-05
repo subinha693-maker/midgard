@@ -1,7 +1,8 @@
 // 턴제 전투 계산. 화면과 분리된 순수 로직 (난수는 주입받아 테스트에서 고정 가능).
+// 피해·체력·주력은 육성 스탯에서 계산한다. 스탯이 모두 0 이면 예전 고정 수치와 같다.
 
 import { evalCondition } from './condition';
-import type { BattleResult, Effect, GameState } from './types';
+import { STAT_IDS, type BattleResult, type CharId, type Effect, type GameState, type Stats } from './types';
 
 export type StealthResistance = 'none' | 'half' | 'immune' | 'until_touch';
 
@@ -33,6 +34,8 @@ export interface EnemyDef {
   counterPower?: number;
   /** 약점이 아닌 곳을 벴을 때 피해 배율 (기본 1, 몸을 바꾸는 적은 낮게) */
   offWeakMult?: number;
+  /** 영역전개: every 턴마다 피할 수 없는 공격. 간이영역으로만 막는다 */
+  domain?: { name: string; every: number; power: number };
   lines?: {
     /** 은기척골이 안 통할 때 (immune / 접촉 후) */
     stealthFail?: string;
@@ -57,6 +60,15 @@ export interface ExtraAction {
   damage?: number;
 }
 
+/** 지원 요청을 할 수 있는 동료 (호감도 40 이상일 때) */
+export interface AllyDef {
+  id: CharId;
+  name: string;
+  text: string;
+}
+
+export type VowId = 'no_stealth' | 'no_defend';
+
 export interface BattleDef {
   id: string;
   title: string;
@@ -69,10 +81,16 @@ export interface BattleDef {
   /** 시작할 때 보여 줄 문장 */
   intro?: string[];
   extraActions?: ExtraAction[];
-  /** 사츠키 체력 (기본 100) */
+  /** 사츠키 기본 체력 (기본 100, 체력 스탯만큼 더해진다) */
   playerHp?: number;
   /** 이 전투에서 쓸 수 없는 행동 (예: 칼만 쓰는 대련은 ['stealth']) */
   disabledActions?: Action['type'][];
+  /** 함께 싸우는 동료 */
+  allies?: AllyDef[];
+  /** 추천 속박 (전투 전 선택 화면에 표시) */
+  recommendVow?: VowId;
+  /** 속박 선택을 건너뛴다 (튜토리얼 등) */
+  noVow?: boolean;
 }
 
 /** 수치 (조정은 여기서) */
@@ -81,36 +99,91 @@ export const TUNING = {
   slashVar: 3,
   weakMult: 2,
   stealthMult: { none: 2, half: 1.5, immune: 1, until_touch: 2 } as Record<StealthResistance, number>,
-  gauge: { hit: 10, weak: 25, stealth: 40, defend: 10, anatomy: 10, max: 100 },
+  gauge: { hit: 10, weak: 25, stealth: 40, defend: 10, anatomy: 10, blackFlash: 35, support: 20, max: 100 },
   stealthCooldown: 6,
   art: { weak: 60, miss: 20 },
   defendTaken: 0.4,
   enemyVar: 0.2,
   shiftEvery: 3,
+  ce: { base: 40, regen: 5, zoneRegen: 10, stealth: 12, powerSlash: 15, simpleDomain: 20, blackFlashGain: 15 },
+  powerSlashMult: 1.5,
+  blackFlash: { mult: 2.5, window: 0.1, zoneWindow: 0.1, zoneTurns: 3 },
+  supportDamage: 25,
+  simpleDomainTaken: 0.5,
+  vow: { strengthMult: 1.5, windowBonus: 0.06 },
+  revealBonus: 0.5,
+  revealCounterChance: 0.5,
 };
 
+/** 스탯으로 열리는 전투 기술 */
+export const UNLOCKS = {
+  powerSlash: { stat: 'energy', at: 150, label: '주력 강화 베기' },
+  reveal: { stat: 'technique', at: 200, label: '술식 공개' },
+  simpleDomain: { stat: 'barrier', at: 150, label: '간이영역' },
+  katana: { stat: 'strength', at: 300, label: '가문 카타나의 절단' },
+  endure: { stat: 'stamina', at: 250, label: '생존전 버티기' },
+} as const;
+
+export const VOWS: { id: VowId; label: string; desc: string }[] = [
+  { id: 'no_stealth', label: '은기척골 봉인', desc: '은기척골을 쓰지 않는 대신 베기 피해 1.5배' },
+  { id: 'no_defend', label: '방어 금지', desc: '방어하지 않는 대신 흑섬 타이밍 창이 넓어진다' },
+];
+
+/** 스탯에서 나오는 전투 수치 */
+export function derived(st: Stats) {
+  const r = (v: number) => v / 999;
+  return {
+    slash: TUNING.slash + st.strength / 40,
+    hpBonus: Math.floor(st.stamina / 8),
+    defendTaken: TUNING.defendTaken - r(st.stamina) * 0.15,
+    ceMax: Math.floor(TUNING.ce.base + st.energy / 10),
+    stealthBonus: r(st.technique) * 0.5,
+    stealthCd: Math.max(4, TUNING.stealthCooldown - Math.floor(st.technique / 300)),
+    bfMult: TUNING.blackFlash.mult + r(st.energy) * 0.5,
+    bfWindow: TUNING.blackFlash.window + r(st.technique) * 0.05,
+  };
+}
+
+export const unlocked = (st: Stats, k: keyof typeof UNLOCKS) => st[UNLOCKS[k].stat] >= UNLOCKS[k].at;
+
 export type Action =
-  | { type: 'slash'; part: string }
+  | { type: 'slash'; part: string; /** 흑섬 타이밍 바를 누른 위치 0~1 (생략하면 흑섬 시도 없음) */ timing?: number; power?: boolean }
   | { type: 'stealth' }
   | { type: 'anatomy' }
   | { type: 'defend' }
   | { type: 'art'; part: string }
-  | { type: 'extra'; index: number };
+  | { type: 'extra'; index: number }
+  | { type: 'reveal' }
+  | { type: 'simple_domain' }
+  | { type: 'support'; ally: CharId };
 
 export interface BattleState {
   def: BattleDef;
+  stats: Stats;
+  vow?: VowId;
   turn: number; // 1부터
   playerHp: number;
   playerMax: number;
   enemyHp: number; // 생존전은 Infinity
   enemyMax: number;
   gauge: number;
+  ce: number;
+  ceMax: number;
   stealth: boolean;
   stealthCd: number; // 0 이면 사용 가능
   weakPart: string;
   weakKnown: boolean;
   touched: boolean;
   defending: boolean;
+  simpleDomain: boolean;
+  /** 흑섬 뒤 '존' 남은 턴 */
+  zone: number;
+  /** 이번 턴 흑섬 타이밍 바의 중심 (0~1) */
+  bfCenter: number;
+  blackFlashes: number;
+  revealed: boolean;
+  revealCounter: boolean;
+  supportUsed: boolean;
   artSuccess: number;
   log: string[];
   result?: BattleResult;
@@ -121,29 +194,45 @@ export interface BattleState {
 export type Rng = () => number;
 
 const pick = <T,>(arr: T[], rng: Rng) => arr[Math.floor(rng() * arr.length) % arr.length];
+const zeroStats = () => Object.fromEntries(STAT_IDS.map((k) => [k, 0])) as Stats;
 
-export function createBattle(def: BattleDef, rng: Rng = Math.random): BattleState {
+export function createBattle(def: BattleDef, rng: Rng = Math.random, gs?: GameState, vow?: VowId): BattleState {
   const e = def.enemy;
-  const max = def.playerHp ?? 100;
+  const stats = { ...(gs?.stats ?? zeroStats()) };
+  const d = derived(stats);
+  const max = (def.playerHp ?? 100) + d.hpBonus;
   const b: BattleState = {
     def,
+    stats,
+    vow,
     turn: 1,
     playerHp: max,
     playerMax: max,
     enemyHp: e.hp ?? Infinity,
     enemyMax: e.hp ?? Infinity,
     gauge: 0,
+    ce: d.ceMax,
+    ceMax: d.ceMax,
     stealth: false,
     stealthCd: 0,
     weakPart: pick(e.weakParts ?? e.parts, rng),
     weakKnown: false,
     touched: false,
     defending: false,
+    simpleDomain: false,
+    zone: 0,
+    bfCenter: 0.5,
+    blackFlashes: 0,
+    revealed: false,
+    revealCounter: false,
+    supportUsed: false,
     artSuccess: 0,
     log: [...(def.intro ?? [])],
     pendingEffects: [],
     usedExtra: [],
   };
+  if (vow) b.log.push(`속박 — ${VOWS.find((v) => v.id === vow)?.label}.`);
+  b.bfCenter = 0.25 + rng() * 0.5;
   return b;
 }
 
@@ -153,18 +242,23 @@ export interface ActionInfo {
   enabled: boolean;
   note?: string;
   index?: number;
+  ally?: CharId;
 }
+
+const vowBlocks = (b: BattleState): Action['type'][] =>
+  b.vow === 'no_stealth' ? ['stealth'] : b.vow === 'no_defend' ? ['defend'] : [];
 
 /** 지금 쓸 수 있는 행동 목록 (UI 버튼용) */
 export function availableActions(b: BattleState, gs: GameState): ActionInfo[] {
   if (b.result) return [];
+  const C = TUNING.ce;
   const list: ActionInfo[] = [
     { action: 'slash', label: '베기', enabled: true },
     {
       action: 'stealth',
       label: '은기척골',
-      enabled: !b.stealth && b.stealthCd === 0,
-      note: b.stealth ? '발동 중' : b.stealthCd > 0 ? `${b.stealthCd}턴 뒤` : undefined,
+      enabled: !b.stealth && b.stealthCd === 0 && b.ce >= C.stealth,
+      note: b.stealth ? '발동 중' : b.stealthCd > 0 ? `${b.stealthCd}턴 뒤` : b.ce < C.stealth ? '주력 부족' : `주력 ${C.stealth}`,
     },
     { action: 'anatomy', label: '해부도 보기', enabled: !b.weakKnown, note: b.weakKnown ? '파악함' : undefined },
     { action: 'defend', label: '방어', enabled: true },
@@ -175,11 +269,25 @@ export function availableActions(b: BattleState, gs: GameState): ActionInfo[] {
       note: b.gauge >= TUNING.gauge.max ? undefined : `${Math.floor(b.gauge)}%`,
     },
   ];
-  const off = b.def.disabledActions ?? [];
+  if (unlocked(b.stats, 'reveal')) {
+    list.push({ action: 'reveal', label: '술식 공개', enabled: !b.revealed, note: b.revealed ? '공개함' : '전투당 1회' });
+  }
+  if (unlocked(b.stats, 'simpleDomain')) {
+    list.push({
+      action: 'simple_domain',
+      label: '간이영역',
+      enabled: b.ce >= C.simpleDomain,
+      note: b.ce >= C.simpleDomain ? `주력 ${C.simpleDomain}` : '주력 부족',
+    });
+  }
+  for (const a of supportAllies(b, gs)) {
+    list.push({ action: 'support', label: `지원 요청 · ${a.name}`, enabled: !b.supportUsed, note: b.supportUsed ? '사용함' : '전투당 1회', ally: a.id });
+  }
+  const off = [...(b.def.disabledActions ?? []), ...vowBlocks(b)];
   for (const a of list) {
     if (off.includes(a.action)) {
       a.enabled = false;
-      a.note = '쓰지 않기로 함';
+      a.note = b.vow && vowBlocks(b).includes(a.action) ? '속박' : '쓰지 않기로 함';
     }
   }
   (b.def.extraActions ?? []).forEach((x, index) => {
@@ -192,11 +300,33 @@ export function availableActions(b: BattleState, gs: GameState): ActionInfo[] {
   return list;
 }
 
+/** 지원 요청이 가능한 동료 (호감도 40 이상) */
+export function supportAllies(b: BattleState, gs: GameState): AllyDef[] {
+  return (b.def.allies ?? []).filter((a) => (gs.affection[a.id] ?? 0) >= 40);
+}
+
+/** 주력 강화 베기를 쓸 수 있는지 */
+export const canPowerSlash = (b: BattleState) => unlocked(b.stats, 'powerSlash') && b.ce >= TUNING.ce.powerSlash;
+
+/** 지금 흑섬 타이밍 창 (중심 ± 반폭) */
+export function blackFlashWindow(b: BattleState): { center: number; width: number } {
+  let width = derived(b.stats).bfWindow;
+  if (b.zone > 0) width += TUNING.blackFlash.zoneWindow;
+  if (b.vow === 'no_defend') width += TUNING.vow.windowBonus;
+  return { center: b.bfCenter, width };
+}
+
 function stealthWorks(b: BattleState): boolean {
   const r = b.def.enemy.stealthResistance;
   if (r === 'immune') return false;
   if (r === 'until_touch' && b.touched) return false;
   return true;
+}
+
+function stealthMult(b: BattleState): number {
+  const base = TUNING.stealthMult[b.def.enemy.stealthResistance];
+  if (base <= 1) return base;
+  return base + derived(b.stats).stealthBonus + (b.revealed ? TUNING.revealBonus : 0);
 }
 
 function vary(base: number, spread: number, rng: Rng) {
@@ -215,40 +345,72 @@ function hitEnemy(b: BattleState, dmg: number) {
 /** 플레이어 행동 하나 → 적 행동 → 턴 넘김. 로그는 b.log 에 쌓인다. */
 export function act(b: BattleState, a: Action, gs: GameState, rng: Rng = Math.random): BattleState {
   if (b.result) return b;
-  if (b.def.disabledActions?.includes(a.type)) return b;
+  if (b.def.disabledActions?.includes(a.type) || vowBlocks(b).includes(a.type)) return b;
   const e = b.def.enemy;
   const r = e.stealthResistance;
+  const C = TUNING.ce;
+  const d = derived(b.stats);
   const L = (s: string) => b.log.push(s);
   b.defending = false;
+  b.simpleDomain = false;
 
   switch (a.type) {
     case 'slash': {
+      const power = !!a.power && canPowerSlash(b);
+      if (power) b.ce -= C.powerSlash;
       const weak = a.part === b.weakPart;
-      let dmg = vary(TUNING.slash, TUNING.slashVar, rng);
+      const katana = unlocked(b.stats, 'katana');
+      let dmg = vary(d.slash, TUNING.slashVar, rng);
       let gauge = TUNING.gauge.hit;
-      let msg = `사츠키의 베기 — ${a.part}.`;
+      let msg = `사츠키의 ${power ? '주력 강화 ' : ''}베기 — ${a.part}.`;
+      if (power) dmg *= TUNING.powerSlashMult;
+      if (b.vow === 'no_stealth') dmg *= TUNING.vow.strengthMult;
       if (weak) {
         dmg *= TUNING.weakMult;
         gauge = TUNING.gauge.weak;
         msg += ' 약점을 정확히 갈랐다.';
         b.weakKnown = true;
-      } else if (e.offWeakMult) {
+      } else if (e.offWeakMult && !katana) {
         dmg *= e.offWeakMult;
         msg += ' 몸이 흘러내리듯 비켜 간다.';
+      } else if (e.offWeakMult && katana) {
+        msg += ' 가문의 칼날이 형태째 갈랐다.';
       }
+      const wasStealth = b.stealth;
       if (b.stealth) {
-        const mult = TUNING.stealthMult[r];
-        dmg *= mult;
+        dmg *= stealthMult(b);
         gauge += r === 'half' ? TUNING.gauge.stealth / 2 : TUNING.gauge.stealth;
         msg = `기습! ${msg}${r === 'half' ? ' (감각으로 반쯤 읽혔다)' : ''}`;
         b.stealth = false; // 공격하는 순간 해제
+      }
+      // 흑섬: 타이밍 바의 창 안에서 눌렀을 때
+      if (a.timing !== undefined) {
+        const w = blackFlashWindow(b);
+        if (Math.abs(a.timing - w.center) <= w.width / 2) {
+          dmg *= d.bfMult;
+          gauge += TUNING.gauge.blackFlash;
+          b.blackFlashes++;
+          b.zone = TUNING.blackFlash.zoneTurns;
+          b.ce = Math.min(b.ceMax, b.ce + C.blackFlashGain);
+          msg = `흑섬! ${msg} 주력이 검게 번뜩였다.`;
+        }
       }
       dmg = Math.round(dmg);
       hitEnemy(b, dmg);
       addGauge(b, gauge);
       L(b.enemyHp === Infinity ? `${msg} 하지만 상처가 남지 않는다.` : `${msg} ${dmg} 피해.`);
+      // 술식 공개 뒤 첫 기습은 상대가 예상하고 받아친다
+      if (wasStealth && b.revealCounter && b.enemyHp > 0) {
+        b.revealCounter = false;
+        if (rng() < TUNING.revealCounterChance) {
+          const c = vary(e.counterPower ?? 12, 3, rng);
+          takeDamage(b, c);
+          L(`${e.name}이(가) 기습을 예상하고 있었다. ${c} 피해.`);
+        }
+      }
       // 받아치기: 약점이 아닌 곳을 정면에서 베었을 때
-      if (!weak && e.counterChance && rng() < e.counterChance && b.enemyHp > 0) {
+      const counter = (e.counterChance ?? 0) * (katana ? 0.5 : 1);
+      if (!weak && counter && rng() < counter && b.enemyHp > 0) {
         const c = vary(e.counterPower ?? 12, 3, rng);
         takeDamage(b, c);
         L(e.lines?.counter ?? `${e.name}이(가) 받아쳤다. ${c} 피해.`);
@@ -256,7 +418,9 @@ export function act(b: BattleState, a: Action, gs: GameState, rng: Rng = Math.ra
       break;
     }
     case 'stealth': {
-      b.stealthCd = TUNING.stealthCooldown + 1; // 턴 끝에서 1 줄어 6턴 대기
+      if (b.ce < C.stealth || b.stealthCd > 0 || b.stealth) return b;
+      b.ce -= C.stealth;
+      b.stealthCd = d.stealthCd + 1; // 턴 끝에서 1 줄어 쿨다운만큼 대기
       if (stealthWorks(b)) {
         b.stealth = true;
         L(r === 'half' ? '은기척골. 기척을 지웠다… 상대가 감각으로 무언가를 쫓는다.' : '은기척골. 사츠키의 기척이 사라졌다.');
@@ -282,7 +446,7 @@ export function act(b: BattleState, a: Action, gs: GameState, rng: Rng = Math.ra
       const surprise = b.stealth;
       b.stealth = false;
       if (a.part === b.weakPart) {
-        let dmg = TUNING.art.weak * (surprise ? TUNING.stealthMult[r] : 1);
+        let dmg = TUNING.art.weak * (surprise ? stealthMult(b) : 1);
         dmg = Math.round(dmg);
         hitEnemy(b, dmg);
         b.artSuccess++;
@@ -291,6 +455,29 @@ export function act(b: BattleState, a: Action, gs: GameState, rng: Rng = Math.ra
         hitEnemy(b, TUNING.art.miss);
         L(`예술적 일격 — 「${a.part}」. …선이 어긋났다.${b.enemyHp === Infinity ? '' : ` ${TUNING.art.miss} 피해.`}`);
       }
+      break;
+    }
+    case 'reveal': {
+      if (b.revealed || !unlocked(b.stats, 'reveal')) return b;
+      b.revealed = true;
+      b.revealCounter = true;
+      L('술식 공개. "내 술식은 기척을 지우는 것. 보이지 않는 선이 너를 벤다." — 기습 위력이 오른다.');
+      break;
+    }
+    case 'simple_domain': {
+      if (!unlocked(b.stats, 'simpleDomain') || b.ce < C.simpleDomain) return b;
+      b.ce -= C.simpleDomain;
+      b.simpleDomain = true;
+      L('간이영역. 발밑에 작은 원을 펼쳤다.');
+      break;
+    }
+    case 'support': {
+      const ally = supportAllies(b, gs).find((x) => x.id === a.ally);
+      if (!ally || b.supportUsed) return b;
+      b.supportUsed = true;
+      hitEnemy(b, TUNING.supportDamage);
+      addGauge(b, TUNING.gauge.support);
+      L(`${ally.text}${b.enemyHp === Infinity ? '' : ` ${TUNING.supportDamage} 피해.`}`);
       break;
     }
     case 'extra': {
@@ -322,6 +509,9 @@ export function act(b: BattleState, a: Action, gs: GameState, rng: Rng = Math.ra
   }
   b.turn++;
   if (b.stealthCd > 0) b.stealthCd--;
+  b.ce = Math.min(b.ceMax, b.ce + (b.zone > 0 ? C.zoneRegen : C.regen));
+  if (b.zone > 0) b.zone--;
+  b.bfCenter = 0.25 + rng() * 0.5;
   const shift = e.shiftEvery ?? 0;
   if (shift > 0 && (b.turn - 1) % shift === 0) {
     const options = (e.weakParts ?? e.parts).filter((p) => p !== b.weakPart);
@@ -341,6 +531,21 @@ function takeDamage(b: BattleState, dmg: number) {
 
 function enemyTurn(b: BattleState, rng: Rng) {
   const e = b.def.enemy;
+  const d = derived(b.stats);
+
+  // 영역전개: 필중. 간이영역으로만 막는다
+  if (e.domain && b.turn % e.domain.every === 0) {
+    if (b.simpleDomain) {
+      b.log.push(`${e.name}의 영역전개 「${e.domain.name}」 — 간이영역이 필중을 흘려보냈다.`);
+    } else {
+      const dmg = vary(e.domain.power, e.domain.power * TUNING.enemyVar, rng);
+      takeDamage(b, dmg);
+      b.stealth = false;
+      b.log.push(`${e.name}의 영역전개 「${e.domain.name}」. 피할 수 없다. ${dmg} 피해.`);
+    }
+    return;
+  }
+
   const total = e.moves.reduce((s, m) => s + (m.weight ?? 1), 0);
   let roll = rng() * total;
   const move = e.moves.find((m) => (roll -= m.weight ?? 1) < 0) ?? e.moves[0];
@@ -354,9 +559,11 @@ function enemyTurn(b: BattleState, rng: Rng) {
     }
   }
   let dmg = vary(move.power, move.power * TUNING.enemyVar, rng);
-  if (b.defending) dmg = Math.max(1, Math.round(dmg * TUNING.defendTaken));
+  if (b.defending) dmg = Math.max(1, Math.round(dmg * d.defendTaken));
+  if (b.simpleDomain) dmg = Math.max(1, Math.round(dmg * TUNING.simpleDomainTaken));
+  if (b.def.mode === 'survive' && unlocked(b.stats, 'endure')) dmg = Math.max(1, Math.round(dmg * 0.85));
   takeDamage(b, dmg);
-  b.log.push(`${move.text ?? `${e.name}의 ${move.name}.`} ${dmg} 피해${b.defending ? ' (방어)' : ''}.`);
+  b.log.push(`${move.text ?? `${e.name}의 ${move.name}.`} ${dmg} 피해${b.defending ? ' (방어)' : b.simpleDomain ? ' (간이영역)' : ''}.`);
   if (move.touch && !b.touched && e.stealthResistance === 'until_touch') {
     b.touched = true;
     if (b.stealth) b.stealth = false;

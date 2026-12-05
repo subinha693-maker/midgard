@@ -162,7 +162,7 @@ const CH1: Scene[] = [
       say('사츠키', '네 코트, 어깨선이 예뻐.'), // TODO 대사 검수
       say('쿠기사키', '…합격.'), // TODO 대사 검수
       think('감시 대상 하나, 그 옆의 둘. 넷이서 지내게 될 곳.'), // TODO 대사 검수
-      go('ch02_01'),
+      go('tr_p1'),
     ],
   },
 ];
@@ -222,7 +222,7 @@ const CH2: Scene[] = [
       say('쿠기사키', '너 방금 어디 갔다 온 거야? 기척이 아예 없었잖아.'),
       say('사츠키', '집안 기술이야. …방금 그 주령, 베인 단면이 별로였어. 다음엔 더 깨끗하게 할게.'),
       say('쿠기사키', '그걸 신경 쓰는 거야? …뭐, 나도 못 끝낸 일은 싫어하니까 이해는 해.'),
-      go('ch03_01'),
+      go('tr_p2'),
     ],
   },
 ];
@@ -347,7 +347,7 @@ const CH3: Scene[] = [
     bg: 'veil',
     nodes: [
       think('안도인지 실망인지, 이름 붙일 수 없는 감정이 칼자루에 남아 있었다.'), // TODO 대사 검수
-      go('ch04_01'),
+      go('tr_p3'),
     ],
   },
 ];
@@ -483,7 +483,7 @@ const CH4: Scene[] = [
         say('고죠', '그거 꽤 아픈 지적이다.'), // TODO 대사 검수
       ],
     },
-    'ch05_01',
+    'tr_p4',
   ),
 ];
 
@@ -562,7 +562,7 @@ const CH5: Scene[] = [
     nodes: [
       narr('그 소년의 일은 비극으로 끝났다고 했다. 사츠키는 그것을 전해 들었을 뿐이다.'), // TODO 대사 검수
       think('내가 거기 있었다면, 무엇이 달라졌을까. …아무것도 안 달라졌을지도.'), // TODO 대사 검수
-      go('ch06_01'),
+      go('tr_p5'),
     ],
   },
   {
@@ -585,7 +585,7 @@ const CH5: Scene[] = [
       { type: 'effect', effect: { flag: { if_junpei: true } } },
       narr('함정이 무너졌다. 그 소년은 그날, 학교로 가지 않았다.'), // TODO 대사 검수
       think('끝을 하나 바꿨다. 이번 선은, 꽤 마음에 든다.'), // TODO 대사 검수
-      go('ch06_01'),
+      go('tr_p5'),
     ],
   },
   {
@@ -915,3 +915,25 @@ const CH7: Scene[] = [
 ];
 
 export const ARC1_SCENES: Scene[] = [...CH1, ...CH2, ...CH3, ...CH4, ...CH5, ...CH6, ...CH7];
+
+// ───────── 챕터 사이 육성 기간 (src/data/training.ts 의 PERIODS) ─────────
+
+const bridge = (id: string, chapter: number, period: string, title: string, bg: string, next: string): Scene => ({
+  id,
+  chapter,
+  title: `육성 · ${title}`,
+  bg,
+  nodes: [
+    narr(`— ${title} —  다음 이야기까지 시간이 있다. 한 주씩 계획을 세우자.`),
+    { type: 'training', period },
+    go(next),
+  ],
+});
+
+ARC1_SCENES.push(
+  bridge('tr_p1', 1, 'p1_enroll', '입학 직후', 'school_gate', 'ch02_01'),
+  bridge('tr_p2', 2, 'p2_first', '첫 임무 뒤', 'training', 'ch03_01'),
+  bridge('tr_p3', 3, 'p3_gap1', '공백기 (1)', 'training', 'ch04_01'),
+  bridge('tr_p4', 4, 'p4_gap2', '공백기 (2)', 'training', 'ch05_01'),
+  bridge('tr_p5', 5, 'p5_exchange', '교류회 준비', 'training', 'ch06_01'),
+);

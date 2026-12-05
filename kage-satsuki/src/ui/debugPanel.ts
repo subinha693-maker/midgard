@@ -1,6 +1,8 @@
 // 디버그 메뉴: 모든 변수를 직접 고치고 원하는 씬으로 이동 (분기 테스트용)
 
 import { BATTLES } from '../data/battles';
+import { TRAINING } from '../data/training';
+import { STAT_LABELS } from './trainingView';
 import { CHAR_LABELS } from '../data/characters';
 import { clampState, cloneState, createInitialState, RANGES } from '../engine/state';
 import { validateScenes } from '../engine/runner';
@@ -8,6 +10,7 @@ import {
   BATTLE_RESULTS,
   CHAR_IDS,
   FLAG_IDS,
+  STAT_IDS,
   type BattleResult,
   type GameState,
   type Scene,
@@ -109,7 +112,10 @@ export function openDebugPanel(
     const newChoiceKey = h('input', { type: 'text', placeholder: '키 (예: report)' });
     const newChoiceVal = h('input', { type: 'text', placeholder: '값 (예: hide)' });
 
-    const issues = validateScenes(scenes, BATTLES.map((b) => b.id));
+    const issues = validateScenes(scenes, BATTLES.map((b) => b.id), TRAINING.periods.map((p) => p.id));
+    const statRows = STAT_IDS.map((k) =>
+      h('label.dbg-field', {}, h('span', {}, STAT_LABELS[k]), num(draft.stats[k], ...RANGES.stat, (v) => (draft.stats[k] = v))),
+    );
 
     panel.append(
       h('h2', {}, '디버그 메뉴'),
@@ -121,6 +127,16 @@ export function openDebugPanel(
         {},
         h('label.dbg-field', {}, h('span', {}, '성향 (−50 가문 ~ +50 고전)'), num(draft.alignment, ...RANGES.alignment, (v) => (draft.alignment = v))),
         h('label.dbg-field', {}, h('span', {}, '미학 (0~10)'), num(draft.aesthetic, ...RANGES.aesthetic, (v) => (draft.aesthetic = v))),
+      ),
+      h('h3', {}, '육성 스탯 (0~999) · 상태'),
+      h(
+        'div.dbg-grid',
+        {},
+        statRows,
+        h('label.dbg-field', {}, h('span', {}, '피로'), num(draft.fatigue, ...RANGES.fatigue, (v) => (draft.fatigue = v))),
+        h('label.dbg-field', {}, h('span', {}, '스트레스'), num(draft.stress, ...RANGES.stress, (v) => (draft.stress = v))),
+        h('label.dbg-field', {}, h('span', {}, '용돈'), num(draft.money, ...RANGES.money, (v) => (draft.money = v))),
+        h('label.dbg-field', {}, h('span', {}, '초상화'), num(draft.paintings, 0, 99, (v) => (draft.paintings = v))),
       ),
       h('h3', {}, 'IF 플래그'),
       h('div.dbg-grid', {}, flagRows),

@@ -119,12 +119,26 @@ export const TEST_SCENES: Scene[] = [
           { label: '미와 (은기척골 무효)', goto: 'test_b_miwa' },
           { label: '마히토 분신 (접촉 전까지만)', goto: 'test_b_mahito' },
           { label: '스쿠나 생존전 (6턴)', goto: 'test_b_sukuna' },
+          { label: '특급 주령 (영역전개 · 간이영역 필요)', goto: 'test_b_domain' },
+          { label: '지원 요청 시험 (호감도 40 이상 동료)', goto: 'test_b_support' },
+          { label: '육성 1주 해 보기', goto: 'test_training' },
           { label: '그만하고 챕터 1로 (준비 중)', goto: 'ch01_p1' },
         ],
       },
     ],
   },
-  ...(['lesser', 'maki', 'miwa', 'mahito', 'sukuna'] as const).map(
+  {
+    id: 'test_training',
+    chapter: 0,
+    title: '테스트 5 · 육성',
+    bg: 'training',
+    nodes: [
+      { type: 'training', period: 'p1_enroll' },
+      { type: 'summary', title: '육성 결과' },
+      { type: 'goto', scene: 'test_04_battles' },
+    ],
+  },
+  ...(['lesser', 'maki', 'miwa', 'mahito', 'sukuna', 'domain', 'support'] as const).map(
     (k): Scene => ({
       id: `test_b_${k}`,
       chapter: 0,

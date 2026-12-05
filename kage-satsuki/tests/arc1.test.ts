@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SCENES, START_SCENE } from '../src/data/index';
 import { BATTLES } from '../src/data/battles';
+import { TRAINING } from '../src/data/training';
 import { Runner, validateScenes } from '../src/engine/runner';
 import { createInitialState } from '../src/engine/state';
 import type { BattleResult, GameState } from '../src/engine/types';
@@ -21,6 +22,7 @@ function play(seed: number, state = createInitialState(), start = START_SCENE, p
       const k = pick?.(d.scene.id, d.options.length) ?? Math.floor(rng() * d.options.length);
       d = r.choose(d.options[Math.min(k, d.options.length - 1)].index);
     } else if (d.kind === 'battle') d = r.finishBattle(RESULTS[Math.floor(rng() * RESULTS.length)]);
+    else if (d.kind === 'training') d = r.finishTraining();
     else d = r.advance();
   }
   seen.add(r.pos.scene);
@@ -29,7 +31,7 @@ function play(seed: number, state = createInitialState(), start = START_SCENE, p
 
 describe('1차 아크', () => {
   it('데이터 점검: error 없음, 모르는 전투 id 없음', () => {
-    const issues = validateScenes(SCENES, BATTLES.map((b) => b.id));
+    const issues = validateScenes(SCENES, BATTLES.map((b) => b.id), TRAINING.periods.map((p) => p.id));
     expect(issues.filter((i) => i.level === 'error')).toEqual([]);
     expect(issues.filter((i) => i.message.includes('전투'))).toEqual([]);
   });

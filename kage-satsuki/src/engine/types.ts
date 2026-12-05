@@ -6,6 +6,11 @@ export const ROUTE_CHARS = ['itadori', 'fushiguro', 'kugisaki', 'maki', 'gojo'] 
 export const CHAR_IDS = [...ROUTE_CHARS, 'nanami'] as const;
 export const FLAG_IDS = ['if_black', 'if_junpei', 'if_vault', 'if_brothers', 'if_nanami'] as const;
 
+/** 육성 스탯 5개 (0~999) */
+export const STAT_IDS = ['technique', 'energy', 'barrier', 'stamina', 'strength'] as const;
+export type StatId = (typeof STAT_IDS)[number];
+export type Stats = Record<StatId, number>;
+
 export type RouteCharId = (typeof ROUTE_CHARS)[number];
 export type CharId = (typeof CHAR_IDS)[number];
 export type FlagId = (typeof FLAG_IDS)[number];
@@ -27,6 +32,31 @@ export interface GameState {
   route2?: Route2;
   affiliation?: Affiliation;
   clanFate?: ClanFate;
+
+  // ── 육성 ──
+  stats: Stats;
+  /** 피로 0~100. 100 이면 쓰러짐 */
+  fatigue: number;
+  /** 스트레스 0~100. 100 이면 폭주 */
+  stress: number;
+  /** 용돈 (엔) */
+  money: number;
+  /** 지금까지 보낸 주 수 (선물 주 1회 판정에 씀) */
+  week: number;
+  /** 가진 물건: 아이템 id → 개수 */
+  inventory: Record<string, number>;
+  /** 휴식에서 그린 초상화 수 */
+  paintings: number;
+  /** 인물 수첩: 인물별로 알아낸 취향 key */
+  notebook: Partial<Record<CharId, string[]>>;
+  /** 인물별 마지막으로 선물한 주 */
+  giftWeek: Partial<Record<CharId, number>>;
+  /** 인물별 본 호감도 단계 이벤트 (20/40/60/80 중 가장 높은 것) */
+  milestones: Partial<Record<CharId, number>>;
+  /** 쓰러져서 다음 주 첫 칸이 강제 휴식 */
+  forcedRest?: boolean;
+  /** 진행 중인 육성 기간 (저장 후 이어하기용) */
+  training?: { period: string; weekIndex: number; slot: number };
 }
 
 /** 상태 변화. 수치는 더하기(+/-), flag·choice·set 은 덮어쓰기 */
@@ -37,6 +67,10 @@ export interface Effect {
   flag?: Partial<Record<FlagId, boolean>>;
   choice?: Record<string, string>;
   set?: { route2?: Route2; affiliation?: Affiliation; clanFate?: ClanFate };
+  stats?: Partial<Stats>;
+  fatigue?: number;
+  stress?: number;
+  money?: number;
 }
 
 /** 조건식 문자열. 예: "aesthetic >= 3 && affection.itadori >= 40 && choices.report == 'hide'" */
@@ -60,7 +94,9 @@ export type Node =
   | { type: 'effect'; effect: Effect }
   | { type: 'goto'; scene: string }
   /** 챕터 결산 화면 (변수 요약). 확인하면 다음 노드로 */
-  | { type: 'summary'; title: string };
+  | { type: 'summary'; title: string }
+  /** 주 단위 육성 기간 (src/data/training.ts 의 PERIODS id). 끝나면 다음 노드로 */
+  | { type: 'training'; period: string };
 
 export interface Scene {
   id: string;

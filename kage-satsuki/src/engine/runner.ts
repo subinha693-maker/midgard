@@ -10,6 +10,7 @@ export type Display =
   | { kind: 'choice'; scene: Scene; prompt?: string; options: { option: ChoiceOption; index: number }[] }
   | { kind: 'battle'; scene: Scene; battleId: string }
   | { kind: 'summary'; scene: Scene; title: string }
+  | { kind: 'training'; scene: Scene; period: string }
   | { kind: 'end'; scene: Scene };
 
 export const PLACEHOLDER_PREFIX = '__placeholder__:';
@@ -80,6 +81,8 @@ export class Runner {
           return { kind: 'battle', scene, battleId: node.battleId };
         case 'summary':
           return { kind: 'summary', scene, title: node.title };
+        case 'training':
+          return { kind: 'training', scene, period: node.period };
         case 'effect':
           applyEffect(this.state, node.effect);
           this.pos.index++;
@@ -123,6 +126,15 @@ export class Runner {
     return this.current();
   }
 
+  /** 육성 기간이 끝나면 다음 노드로 */
+  finishTraining(): Display {
+    const node = this.scene.nodes[this.pos.index];
+    if (node?.type !== 'training') throw new Error('지금은 육성 기간이 아님');
+    delete this.state.training;
+    this.pos.index++;
+    return this.current();
+  }
+
   /** 전투 결과 기록 후 진행 */
   finishBattle(result: BattleResult, effects: Effect[] = []): Display {
     const node = this.scene.nodes[this.pos.index];
@@ -143,7 +155,7 @@ export interface ValidationIssue {
 }
 
 /** 씬 데이터 점검: 중복 id, 조건식 문법, 없는 씬으로 가는 goto(경고: 준비 중으로 연결됨) */
-export function validateScenes(scenes: Scene[], battleIds?: string[]): ValidationIssue[] {
+export function validateScenes(scenes: Scene[], battleIds?: string[], periodIds?: string[]): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const ids = new Set<string>();
   for (const s of scenes) {
@@ -182,6 +194,10 @@ export function validateScenes(scenes: Scene[], battleIds?: string[]): Validatio
         for (const t of Object.values(n.goto)) checkGoto(s.id, t);
         if (battleIds && !battleIds.includes(n.battleId)) {
           issues.push({ scene: s.id, level: 'warn', message: `전투 데이터 없음 '${n.battleId}' → 결과를 골라 진행` });
+        }
+      } else if (n.type === 'training') {
+        if (periodIds && !periodIds.includes(n.period)) {
+          issues.push({ scene: s.id, level: 'error', message: `육성 기간 데이터 없음 '${n.period}'` });
         }
       }
     }

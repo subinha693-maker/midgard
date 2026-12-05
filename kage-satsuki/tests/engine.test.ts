@@ -144,6 +144,7 @@ describe('실제 데이터', () => {
         d = r.choose(o.index);
       }
       else if (d.kind === 'battle') d = r.finishBattle('win');
+      else if (d.kind === 'training') d = r.finishTraining();
       else d = r.advance();
     }
     expect(d.kind).toBe('end');

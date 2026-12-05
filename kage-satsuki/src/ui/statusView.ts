@@ -4,6 +4,7 @@ import { CHAR_LABELS } from '../data/characters';
 import { RANGES, topRouteChar } from '../engine/state';
 import { CHAR_IDS, FLAG_IDS, type GameState } from '../engine/types';
 import { h } from './dom';
+import { trainingStatus } from './trainingView';
 
 const FLAG_LABELS: Record<string, string> = {
   if_black: 'IF-흑',
@@ -35,6 +36,8 @@ export function statusView(s: GameState): HTMLElement {
   return h(
     'div.status',
     {},
+    h('h3', {}, '육성'),
+    trainingStatus(s),
     h('h3', {}, '호감도'),
     aff,
     h('h3', {}, '성향 (가문 ← → 고전)'),
