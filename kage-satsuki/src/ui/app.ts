@@ -128,9 +128,9 @@ export class App {
         btn('불러오기', () => this.openSlots('load')),
         btn('상태', () => this.openStatus()),
         btn('디버그', () => this.openDebugInGame()),
-        btn('타이틀', () => {
-          if (confirm('타이틀로 돌아갈까요? 저장하지 않은 진행은 사라집니다.')) this.showTitle();
-        }),
+        btn('타이틀', () =>
+          this.ask('타이틀로 돌아갈까요? 저장하지 않은 진행은 사라집니다.', () => this.showTitle()),
+        ),
       ),
     );
     this.stage = h('div.stage', { onclick: () => this.onTap() }, this.bgImg, this.portrait, this.dialog, this.layer, topbar);
@@ -305,6 +305,27 @@ export class App {
     this.root.append(overlay);
   }
 
+  /** 브라우저 confirm 대신 쓰는 확인 창 (임베드 화면에서는 confirm 이 막힘) */
+  private ask(message: string, onYes: () => void) {
+    const overlay = h('div.overlay.top', { onclick: (e: Event) => e.stopPropagation() });
+    const wasOpen = this.modalOpen;
+    this.modalOpen = true;
+    const done = (yes: boolean) => {
+      overlay.remove();
+      this.modalOpen = wasOpen;
+      if (yes) onYes();
+    };
+    overlay.append(
+      h(
+        'div.panel.confirm',
+        {},
+        h('p', {}, message),
+        h('div.btn-row', {}, h('button', { onclick: () => done(false) }, '취소'), h('button.primary', { onclick: () => done(true) }, '확인')),
+      ),
+    );
+    this.root.append(overlay);
+  }
+
   private openLog() {
     const log = this.runner?.log ?? [];
     this.modal((close) => {
@@ -338,10 +359,18 @@ export class App {
   private openSlots(mode: 'save' | 'load') {
     this.modal((close) => {
       const panel = h('div.panel');
+      const note = h('p.muted');
       const draw = () => {
-        const slots = listSlots();
+        let slots: ReturnType<typeof listSlots>;
+        try {
+          slots = listSlots();
+        } catch {
+          slots = Array(SLOT_COUNT).fill(null);
+          note.textContent = '이 브라우저에서는 저장소를 쓸 수 없습니다.';
+        }
         panel.replaceChildren(
           h('h2', {}, mode === 'save' ? '저장' : '불러오기'),
+          note,
           ...Array.from({ length: SLOT_COUNT }, (_, i) => {
             const s = slots[i];
             const info = s
@@ -352,19 +381,31 @@ export class App {
               disabled,
               onclick: () => {
                 if (mode === 'save') {
-                  if (s && !confirm(`슬롯 ${i + 1}에 덮어쓸까요?`)) return;
-                  const r = this.runner!;
-                  const d = r.current(); // 위치를 화면에 보이는 노드로 맞춘 뒤 저장
-                  saveSlot(i, {
-                    sceneTitle: d.scene.title,
-                    chapter: d.scene.chapter,
-                    state: cloneState(r.state),
-                    pos: { ...r.pos },
-                    log: r.log,
-                  });
-                  draw();
+                  const doSave = () => {
+                    const r = this.runner!;
+                    const d = r.current(); // 위치를 화면에 보이는 노드로 맞춘 뒤 저장
+                    try {
+                      saveSlot(i, {
+                        sceneTitle: d.scene.title,
+                        chapter: d.scene.chapter,
+                        state: cloneState(r.state),
+                        pos: { ...r.pos },
+                        log: r.log,
+                      });
+                    } catch {
+                      note.textContent = '이 브라우저에서는 저장할 수 없습니다 (저장소가 막혀 있음).';
+                    }
+                    draw();
+                  };
+                  if (s) this.ask(`슬롯 ${i + 1}에 덮어쓸까요?`, doSave);
+                  else doSave();
                 } else {
-                  const data = loadSlot(i);
+                  let data: ReturnType<typeof loadSlot> = null;
+                  try {
+                    data = loadSlot(i);
+                  } catch {
+                    /* 저장소 막힘 */
+                  }
                   if (!data) return;
                   close();
                   this.startGame(data.state, data.pos.scene, data.pos.index, data.log);

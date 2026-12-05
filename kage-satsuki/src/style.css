@@ -164,3 +164,5 @@ h3 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 .top-btns { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
 .top-btns button { padding: 5px 8px; white-space: nowrap; flex: none; }
 .topbar { flex-direction: column; align-items: stretch; }
+.overlay.top { z-index: 20; }
+.panel.confirm { width: min(360px, 100%); }
