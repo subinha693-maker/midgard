@@ -50,3 +50,15 @@ battles.ch6 == 'perfect' || flags.if_black
 
 - 인물: `src/data/characters.ts` 의 `image` 에 경로 (예: `images/satsuki.png` 를 `public/images/` 에 둠)
 - 배경: `src/data/backgrounds.ts` 의 `image`
+
+## 전투 (2단계)
+
+- 계산: `src/engine/battle.ts` (수치는 `TUNING`), 화면: `src/ui/battleView.ts`
+- 데이터: `src/data/battles.ts` — 적(`ENEMIES`)과 전투(`BATTLES`). 씬의 `battle` 노드가 `battleId` 로 찾는다.
+  데이터가 없는 전투는 결과를 골라 넘어가는 임시 화면이 나온다.
+- 행동: 베기(부위 선택) / 은기척골(다음 공격 기습, 쿨다운 6턴) / 해부도 보기(약점 공개) / 방어 / 예술적 일격(게이지 100%)
+- 적 속성: `stealthResistance` (none·half·immune·until_touch), `shiftEvery`(약점 이동), `counterChance`(약점 아닌 곳 베면 반격),
+  `offWeakMult`(약점 아닌 곳 피해 배율)
+- 전투 설정: `mode: 'defeat' | 'survive'`, `turns`, `cannotLose`, `extraActions`(조건부 특수 행동, 예: IF-흑 "그 틈을 벤다")
+- 결과: `win`·`perfect`(예술적 일격 성공 후 승리)·`lose`, 생존전은 `survive`·`faint`. 일격 성공마다 미학 +1.
+  패배해도 게임오버 없이 기록 후 다음 노드(또는 `goto`)로 이어진다.

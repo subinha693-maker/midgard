@@ -138,7 +138,11 @@ describe('실제 데이터', () => {
     const r = new Runner(SCENES, createInitialState(), { scene: START_SCENE, index: 0 });
     let d = r.current();
     for (let i = 0; i < 100 && d.kind !== 'end'; i++) {
-      if (d.kind === 'choice') d = r.choose(d.options[0].index);
+      if (d.kind === 'choice') {
+        // 전투 메뉴에서는 마지막 '그만하기' 를 고른다
+        const o = d.scene.id === 'test_04_battles' ? d.options.at(-1)! : d.options[0];
+        d = r.choose(o.index);
+      }
       else if (d.kind === 'battle') d = r.finishBattle('win');
       else d = r.advance();
     }

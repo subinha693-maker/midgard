@@ -1,6 +1,7 @@
 // 화면 전체: 타이틀 / 대화 / 선택지 / 전투(임시) / 결산 / 저장·불러오기 / 로그 / 디버그 / 엔딩 도감(임시)
 
 import { getBackground } from '../data/backgrounds';
+import { findBattle } from '../data/battles';
 import { findCharacter } from '../data/characters';
 import { SCENES, START_SCENE } from '../data/index';
 import { Runner, type Display } from '../engine/runner';
@@ -9,6 +10,7 @@ import { cloneState, createInitialState } from '../engine/state';
 import { BATTLE_RESULTS, type BattleResult, type GameState } from '../engine/types';
 import { openDebugPanel } from './debugPanel';
 import { clear, h } from './dom';
+import { mountBattle } from './battleView';
 import { iconEl, petals } from './decor';
 import { statusView } from './statusView';
 
@@ -211,20 +213,27 @@ export class App {
         );
         break;
       case 'battle': {
-        // 2단계에서 실제 전투 화면으로 바꾼다. 지금은 결과를 골라 진행하는 임시 화면.
+        this.dialog.classList.add('dim');
+        this.layer.classList.add('active');
+        const def = findBattle(d.battleId);
+        if (def) {
+          mountBattle(this.layer, def, this.runner!.state, (result, effects) =>
+            this.render(this.runner!.finishBattle(result, effects)),
+          );
+          break;
+        }
+        // 전투 데이터가 없으면 결과를 골라 진행
         const node = d.scene.nodes[this.runner!.pos.index];
         const keys =
           node?.type === 'battle' && Object.keys(node.goto).length
             ? (Object.keys(node.goto) as BattleResult[])
             : BATTLE_RESULTS;
-        this.dialog.classList.add('dim');
-        this.layer.classList.add('active');
         this.layer.append(
           h(
             'div.panel',
             {},
             h('h2', {}, `전투: ${d.battleId}`),
-            h('p.muted', {}, '전투 시스템은 2단계에서 구현됩니다. 지금은 결과를 골라 진행합니다.'),
+            h('p.muted', {}, '이 전투의 데이터가 아직 없습니다. 결과를 골라 진행합니다.'),
             h('div.btn-row', {}, keys.map((k) =>
               h('button', { onclick: (e: Event) => { e.stopPropagation(); this.render(this.runner!.finishBattle(k)); } }, k),
             )),

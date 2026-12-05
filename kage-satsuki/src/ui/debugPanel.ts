@@ -1,5 +1,6 @@
 // 디버그 메뉴: 모든 변수를 직접 고치고 원하는 씬으로 이동 (분기 테스트용)
 
+import { BATTLES } from '../data/battles';
 import { CHAR_LABELS } from '../data/characters';
 import { clampState, cloneState, createInitialState, RANGES } from '../engine/state';
 import { validateScenes } from '../engine/runner';
@@ -108,7 +109,7 @@ export function openDebugPanel(
     const newChoiceKey = h('input', { type: 'text', placeholder: '키 (예: report)' });
     const newChoiceVal = h('input', { type: 'text', placeholder: '값 (예: hide)' });
 
-    const issues = validateScenes(scenes);
+    const issues = validateScenes(scenes, BATTLES.map((b) => b.id));
 
     panel.append(
       h('h2', {}, '디버그 메뉴'),

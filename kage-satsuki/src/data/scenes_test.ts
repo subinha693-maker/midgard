@@ -101,8 +101,76 @@ export const TEST_SCENES: Scene[] = [
     title: '테스트 결산',
     nodes: [
       { type: 'summary', title: '테스트 결산' },
-      { type: 'line', speaker: '', text: '다음은 아직 데이터가 없는 챕터 1로 이동합니다. "준비 중" 씬이 나오면 정상입니다.' },
-      { type: 'goto', scene: 'ch01_p1' },
+      { type: 'goto', scene: 'test_04_battles' },
+    ],
+  },
+  {
+    id: 'test_04_battles',
+    chapter: 0,
+    title: '테스트 4 · 전투',
+    bg: 'ruin',
+    nodes: [
+      {
+        type: 'choice',
+        prompt: '시험할 전투를 고르세요. (IF-흑 선택지는 디버그에서 choices.juvenile=sword, 성향 −10 이하로)',
+        options: [
+          { label: '하급 주령 (보통 · 질 수 없음)', goto: 'test_b_lesser' },
+          { label: '마키 대련 (기습 절반)', goto: 'test_b_maki' },
+          { label: '미와 (은기척골 무효)', goto: 'test_b_miwa' },
+          { label: '마히토 분신 (접촉 전까지만)', goto: 'test_b_mahito' },
+          { label: '스쿠나 생존전 (6턴)', goto: 'test_b_sukuna' },
+          { label: '그만하고 챕터 1로 (준비 중)', goto: 'ch01_p1' },
+        ],
+      },
+    ],
+  },
+  ...(['lesser', 'maki', 'miwa', 'mahito', 'sukuna'] as const).map(
+    (k): Scene => ({
+      id: `test_b_${k}`,
+      chapter: 0,
+      title: '테스트 4 · 전투',
+      bg: 'ruin',
+      nodes: [
+        { type: 'battle', battleId: `test_${k}`, goto: {} },
+        {
+          type: 'branch',
+          cases: [
+            { if: `battles.test_${k} == 'perfect'`, goto: 'test_b_perfect' },
+            { if: `battles.test_${k} == 'win' || battles.test_${k} == 'survive'`, goto: 'test_b_good' },
+          ],
+          else: 'test_b_bad',
+        },
+      ],
+    }),
+  ),
+  {
+    id: 'test_b_perfect',
+    chapter: 0,
+    title: '전투 결과',
+    nodes: [
+      { type: 'line', speaker: '사츠키', text: '…좋은 선이었어.', inner: true }, // TODO 대사 검수
+      { type: 'summary', title: '전투 기록' },
+      { type: 'goto', scene: 'test_04_battles' },
+    ],
+  },
+  {
+    id: 'test_b_good',
+    chapter: 0,
+    title: '전투 결과',
+    nodes: [
+      { type: 'line', speaker: '사츠키', text: '끝났다. 단면은, 아직 별로.', inner: true }, // TODO 대사 검수
+      { type: 'summary', title: '전투 기록' },
+      { type: 'goto', scene: 'test_04_battles' },
+    ],
+  },
+  {
+    id: 'test_b_bad',
+    chapter: 0,
+    title: '전투 결과',
+    nodes: [
+      { type: 'line', speaker: '사츠키', text: '…추한 패배. 그래도 이야기는 이어진다.', inner: true }, // TODO 대사 검수
+      { type: 'summary', title: '전투 기록' },
+      { type: 'goto', scene: 'test_04_battles' },
     ],
   },
 ];

@@ -2,7 +2,7 @@
 
 import { compileCondition, evalCondition } from './condition';
 import { applyEffect } from './state';
-import type { BattleResult, ChoiceOption, GameState, LogEntry, Node, Position, Scene } from './types';
+import type { BattleResult, ChoiceOption, Effect, GameState, LogEntry, Node, Position, Scene } from './types';
 
 /** 화면이 보여 줘야 하는 것 */
 export type Display =
@@ -124,9 +124,10 @@ export class Runner {
   }
 
   /** 전투 결과 기록 후 진행 */
-  finishBattle(result: BattleResult): Display {
+  finishBattle(result: BattleResult, effects: Effect[] = []): Display {
     const node = this.scene.nodes[this.pos.index];
     if (node?.type !== 'battle') throw new Error('지금은 전투가 아님');
+    for (const e of effects) applyEffect(this.state, e);
     this.state.battles[node.battleId] = result;
     const target = node.goto[result];
     if (target) this.jump(target);
@@ -142,7 +143,7 @@ export interface ValidationIssue {
 }
 
 /** 씬 데이터 점검: 중복 id, 조건식 문법, 없는 씬으로 가는 goto(경고: 준비 중으로 연결됨) */
-export function validateScenes(scenes: Scene[]): ValidationIssue[] {
+export function validateScenes(scenes: Scene[], battleIds?: string[]): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const ids = new Set<string>();
   for (const s of scenes) {
@@ -179,6 +180,9 @@ export function validateScenes(scenes: Scene[]): ValidationIssue[] {
         checkGoto(s.id, n.scene);
       } else if (n.type === 'battle') {
         for (const t of Object.values(n.goto)) checkGoto(s.id, t);
+        if (battleIds && !battleIds.includes(n.battleId)) {
+          issues.push({ scene: s.id, level: 'warn', message: `전투 데이터 없음 '${n.battleId}' → 결과를 골라 진행` });
+        }
       }
     }
   }
