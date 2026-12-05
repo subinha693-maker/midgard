@@ -13,6 +13,7 @@ export const TEST_SCENES: Scene[] = [
       { type: 'line', speaker: '', text: '카게 저택, 새벽. 목검이 바람을 가르는 소리만 마당에 남아 있다.' },
       { type: 'line', speaker: '가주', text: '사츠키. 칼은 아름답게 휘두르는 것이 아니다. 끝나 있게 하는 것이다.' },
       { type: 'line', speaker: '사츠키', text: '그렇다면 아버지, 끝나는 순간이 아름다우면 안 되는 건가요.', inner: true },
+      { type: 'line', speaker: '사츠키', text: '…네, 아버지. 명심하겠습니다.' }, // TODO 대사 검수
       { type: 'goto', scene: 'test_02_choice' },
     ],
   },

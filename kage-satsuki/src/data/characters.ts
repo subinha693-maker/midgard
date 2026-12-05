@@ -15,7 +15,7 @@ export interface CharacterInfo {
 }
 
 export const CHARACTERS: CharacterInfo[] = [
-  { name: '사츠키', color: '#8f7bd6', image: '' },
+  { name: '사츠키', color: '#8a4f8f', image: 'portraits/satsuki.jpg' },
   { name: '이타도리', color: '#e0705a', image: 'portraits/itadori.jpg', id: 'itadori' },
   { name: '후시구로', color: '#4f7fc9', image: 'portraits/fushiguro.jpg', id: 'fushiguro' },
   { name: '쿠기사키', color: '#d9a03f', image: 'portraits/kugisaki.jpg', id: 'kugisaki' },
@@ -40,6 +40,13 @@ export const CHARACTERS: CharacterInfo[] = [
   { name: '다곤', color: '#c97a6a', image: 'portraits/dagon.jpg' },
   { name: '이에이리', color: '#8a6a5a', image: 'portraits/ieiri.jpg' },
   { name: '타카바', color: '#d9b43a', image: 'portraits/takaba.jpg' },
+  { name: '니시미야', color: '#e0c060', image: 'portraits/nishimiya.jpg' },
+  { name: '메카마루', color: '#7a8a9a', image: 'portraits/mechamaru.jpg' },
+  { name: '츠쿠모', color: '#d9c88a', image: 'portraits/tsukumo.jpg' },
+  { name: '하카리', color: '#c9a0d0', image: 'portraits/hakari.jpg' },
+  { name: '카시모', color: '#5ac8e0', image: 'portraits/kashimo.jpg' },
+  { name: '레지', color: '#d9c08a', image: 'portraits/reggie.jpg' },
+  { name: '키라라', color: '#7a5ae0', image: 'portraits/kirara.jpg' },
   { name: '가주', color: '#6b6b78', image: '' },
   { name: '언니', color: '#9a5a7a', image: '' },
 ];

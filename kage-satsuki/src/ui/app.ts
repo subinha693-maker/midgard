@@ -9,10 +9,12 @@ import { cloneState, createInitialState } from '../engine/state';
 import { BATTLE_RESULTS, type BattleResult, type GameState } from '../engine/types';
 import { openDebugPanel } from './debugPanel';
 import { clear, h } from './dom';
+import { iconEl, petals } from './decor';
 import { statusView } from './statusView';
 
 const TYPE_MS = 28; // 글자당 표시 간격
 const AUTO_DELAY_MS = 1400; // 자동 진행: 다 표시된 뒤 기다리는 시간
+const SKIP_DELAY_MS = 70; // 스킵: 대사 사이 간격
 
 export class App {
   private root: HTMLElement;
@@ -28,6 +30,9 @@ export class App {
   private layer!: HTMLElement; // 선택지·전투·결산
   private chapterEl!: HTMLElement;
   private autoBtn!: HTMLButtonElement;
+  private skipBtn!: HTMLButtonElement;
+  private badgeEl!: HTMLElement;
+  private skip = false;
 
   // 타이핑
   private fullText = '';
@@ -57,6 +62,8 @@ export class App {
     const screen = h(
       'div.title-screen',
       {},
+      h('img.title-hero', { src: 'portraits/satsuki_full.jpg', alt: '', onerror: (e: Event) => (e.target as HTMLElement).remove() }),
+      petals(),
       h('div.title-sub', {}, '주술회전 개인 팬게임 · 비상업'),
       h('h1.title-main', {}, '카게 사츠키'),
       h('div.title-tag', {}, '— 그 선이 남아 있는 일격 —'),
@@ -111,30 +118,61 @@ export class App {
     this.textEl = h('div.text');
     this.dialog = h('div.dialog', {}, this.nameplate, this.textEl, h('div.next-mark', {}, '▼'));
     this.layer = h('div.layer');
-    this.chapterEl = h('div.chapter');
-    this.autoBtn = h('button.small', { onclick: (e: Event) => { e.stopPropagation(); this.toggleAuto(); } }, '자동');
-    const btn = (label: string, fn: () => void) =>
-      h('button.small', { onclick: (e: Event) => { e.stopPropagation(); fn(); } }, label);
-    const topbar = h(
-      'div.topbar',
+    this.chapterEl = h('div.banner-title');
+    this.badgeEl = h('div.badge');
+    const railBtn = (icon: string, label: string, fn: () => void) => {
+      const b = h('button.rail-btn', { onclick: (e: Event) => { e.stopPropagation(); fn(); }, 'aria-label': label });
+      b.append(icon ? iconEl(icon) : '', h('span', {}, label));
+      return b;
+    };
+    this.autoBtn = railBtn('auto', '자동', () => this.toggleAuto());
+    this.skipBtn = railBtn('skip', '스킵', () => this.toggleSkip());
+    const rail = h(
+      'div.rail',
       {},
-      this.chapterEl,
+      railBtn('log', '기록', () => this.openLog()),
+      railBtn('save', '저장', () => this.openSlots('save')),
+      railBtn('load', '불러오기', () => this.openSlots('load')),
+      this.autoBtn,
+      this.skipBtn,
+      railBtn('menu', '메뉴', () => this.openMenu()),
+    );
+    const top = h('div.topbar', {}, this.badgeEl, h('div.banner', {}, h('span.crest'), this.chapterEl, h('span.crest')));
+    this.stage = h(
+      'div.stage',
+      { onclick: () => this.onTap() },
+      this.bgImg,
+      petals(),
+      this.portrait,
+      this.dialog,
+      this.layer,
+      top,
+      rail,
+    );
+    this.root.append(this.stage);
+  }
+
+  private openMenu() {
+    this.modal((close) =>
       h(
-        'div.top-btns',
+        'div.panel.menu-panel',
         {},
-        btn('로그', () => this.openLog()),
-        this.autoBtn,
-        btn('저장', () => this.openSlots('save')),
-        btn('불러오기', () => this.openSlots('load')),
-        btn('상태', () => this.openStatus()),
-        btn('디버그', () => this.openDebugInGame()),
-        btn('타이틀', () =>
-          this.ask('타이틀로 돌아갈까요? 저장하지 않은 진행은 사라집니다.', () => this.showTitle()),
+        h('h2', {}, '메뉴'),
+        h(
+          'div.menu',
+          {},
+          h('button', { onclick: () => { close(); this.openStatus(); } }, '지금 상태'),
+          h('button', { onclick: () => { close(); this.openDebugInGame(); } }, '디버그 메뉴'),
+          h('button', {
+            onclick: () => {
+              close();
+              this.ask('타이틀로 돌아갈까요? 저장하지 않은 진행은 사라집니다.', () => this.showTitle());
+            },
+          }, '타이틀로'),
+          h('button', { onclick: close }, '닫기'),
         ),
       ),
     );
-    this.stage = h('div.stage', { onclick: () => this.onTap() }, this.bgImg, this.portrait, this.dialog, this.layer, topbar);
-    this.root.append(this.stage);
   }
 
   // ───────── 진행 ─────────
@@ -144,7 +182,9 @@ export class App {
     const bg = getBackground(d.scene.bg);
     this.stage.style.background = bg.gradient;
     this.bgImg.style.backgroundImage = bg.image ? `url("${bg.image}")` : '';
-    this.chapterEl.textContent = d.scene.chapter ? `제${d.scene.chapter}장 · ${d.scene.title}` : d.scene.title;
+    this.chapterEl.textContent = d.scene.title;
+    this.badgeEl.replaceChildren(h('b', {}, d.scene.chapter ? `제${d.scene.chapter}장` : '序'), h('small', {}, d.scene.chapter ? '' : '시험'));
+    if (d.kind !== 'line' && this.skip) this.toggleSkip(); // 선택지·전투·결산에서 스킵 멈춤
     clear(this.layer);
     this.layer.classList.remove('active');
 
@@ -218,14 +258,14 @@ export class App {
     const ch = speaker ? findCharacter(speaker) : undefined;
     this.nameplate.textContent = speaker;
     this.nameplate.style.display = speaker ? '' : 'none';
-    this.nameplate.style.background = ch?.color ?? '#555';
+    this.nameplate.style.setProperty('--who', ch?.color ?? 'var(--gold)');
     this.dialog.classList.toggle('inner', inner);
     this.dialog.classList.toggle('narration', !speaker);
 
     // 초상화: 그림이 있으면 그림, 없으면 이름표 색 박스
     if (ch && !inner) {
       this.portrait.style.display = '';
-      this.portrait.style.background = ch.color;
+      this.portrait.style.background = `linear-gradient(180deg, ${ch.color}99, rgba(28, 18, 14, 0.92))`;
       this.portrait.classList.remove('has-img');
       this.portrait.replaceChildren(ch.name);
       if (ch.image) {
@@ -245,6 +285,11 @@ export class App {
     this.shown = 0;
     this.textEl.textContent = '';
     this.dialog.classList.remove('done');
+    if (this.skip) {
+      this.typeTimer = window.setInterval(() => {}, 1000); // finishTyping 이 지울 자리
+      this.finishTyping();
+      return;
+    }
     this.typeTimer = window.setInterval(() => {
       this.shown++;
       this.textEl.textContent = this.fullText.slice(0, this.shown);
@@ -261,7 +306,8 @@ export class App {
     this.typeTimer = undefined;
     this.textEl.textContent = this.fullText;
     this.dialog.classList.add('done');
-    if (this.auto) this.autoTimer = window.setTimeout(() => this.onTap(), AUTO_DELAY_MS);
+    if (this.skip) this.autoTimer = window.setTimeout(() => this.onTap(), SKIP_DELAY_MS);
+    else if (this.auto) this.autoTimer = window.setTimeout(() => this.onTap(), AUTO_DELAY_MS);
   }
 
   private onTap() {
@@ -278,6 +324,16 @@ export class App {
       return;
     }
     this.render(this.runner.advance());
+  }
+
+  private toggleSkip() {
+    this.skip = !this.skip;
+    this.skipBtn.classList.toggle('on', this.skip);
+    window.clearTimeout(this.autoTimer);
+    if (this.skip && this.runner?.current().kind === 'line') {
+      if (this.typing) this.finishTyping();
+      else this.autoTimer = window.setTimeout(() => this.onTap(), SKIP_DELAY_MS);
+    }
   }
 
   private toggleAuto() {
@@ -300,6 +356,7 @@ export class App {
   // ───────── 모달 ─────────
 
   private modal(build: (close: () => void) => HTMLElement, onClose?: () => void) {
+    if (this.skip) this.toggleSkip();
     this.modalOpen = true;
     window.clearTimeout(this.autoTimer);
     const overlay = h('div.overlay', { onclick: (e: Event) => e.stopPropagation() });
