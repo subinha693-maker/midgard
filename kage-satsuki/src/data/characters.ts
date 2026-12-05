@@ -1,4 +1,5 @@
-// 화면에 쓰는 인물 정보. 그림이 생기면 image 에 경로를 넣는다 (예: 'images/satsuki.png', public/ 기준).
+// 화면에 쓰는 인물 정보. image 는 public/ 기준 경로.
+// public/portraits/ 는 개인용 그림이라 git 에 올리지 않는다 (.gitignore). 파일이 없으면 색 박스로 대체된다.
 // 대사 데이터의 speaker 는 아래 name 과 같은 글자로 쓴다.
 
 import type { CharId } from '../engine/types';
@@ -15,12 +16,30 @@ export interface CharacterInfo {
 
 export const CHARACTERS: CharacterInfo[] = [
   { name: '사츠키', color: '#8f7bd6', image: '' },
-  { name: '이타도리', color: '#e0705a', image: '', id: 'itadori' },
-  { name: '후시구로', color: '#4f7fc9', image: '', id: 'fushiguro' },
-  { name: '쿠기사키', color: '#d9a03f', image: '', id: 'kugisaki' },
-  { name: '마키', color: '#5fa86b', image: '', id: 'maki' },
-  { name: '고죠', color: '#7cc6e0', image: '', id: 'gojo' },
-  { name: '나나미', color: '#c9b46a', image: '', id: 'nanami' },
+  { name: '이타도리', color: '#e0705a', image: 'portraits/itadori.jpg', id: 'itadori' },
+  { name: '후시구로', color: '#4f7fc9', image: 'portraits/fushiguro.jpg', id: 'fushiguro' },
+  { name: '쿠기사키', color: '#d9a03f', image: 'portraits/kugisaki.jpg', id: 'kugisaki' },
+  { name: '마키', color: '#5fa86b', image: 'portraits/maki.jpg', id: 'maki' },
+  { name: '고죠', color: '#7cc6e0', image: 'portraits/gojo.jpg', id: 'gojo' },
+  { name: '나나미', color: '#c9b46a', image: 'portraits/nanami.jpg', id: 'nanami' },
+  { name: '이누마키', color: '#9a9fc4', image: 'portraits/inumaki.jpg' },
+  { name: '판다', color: '#8a8a8a', image: 'portraits/panda.jpg' },
+  { name: '메이메이', color: '#4a6a7a', image: 'portraits/meimei.jpg' },
+  { name: '토도', color: '#6b5a8a', image: 'portraits/todo.jpg' },
+  { name: '미와', color: '#8cc8e6', image: 'portraits/miwa.jpg' },
+  { name: '카모', color: '#5a4a6a', image: 'portraits/kamo.jpg' },
+  { name: '오코츠', color: '#c9c2b0', image: 'portraits/okkotsu.jpg' },
+  { name: '게토', color: '#3f4a5a', image: 'portraits/geto.jpg' },
+  { name: '쵸소', color: '#3f8f7a', image: 'portraits/choso.jpg' },
+  { name: '켄자쿠', color: '#2e4a5a', image: 'portraits/kenjaku.jpg' },
+  { name: '토우지', color: '#4a5a8a', image: 'portraits/toji.jpg' },
+  { name: '스쿠나', color: '#b0383f', image: 'portraits/sukuna.jpg' },
+  { name: '마히토', color: '#8fa3b0', image: 'portraits/mahito.jpg' },
+  { name: '죠고', color: '#c96a2a', image: 'portraits/jogo.jpg' },
+  { name: '하나미', color: '#7aa36a', image: 'portraits/hanami.jpg' },
+  { name: '다곤', color: '#c97a6a', image: 'portraits/dagon.jpg' },
+  { name: '이에이리', color: '#8a6a5a', image: 'portraits/ieiri.jpg' },
+  { name: '타카바', color: '#d9b43a', image: 'portraits/takaba.jpg' },
   { name: '가주', color: '#6b6b78', image: '' },
   { name: '언니', color: '#9a5a7a', image: '' },
 ];

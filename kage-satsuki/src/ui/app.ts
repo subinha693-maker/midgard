@@ -225,8 +225,18 @@ export class App {
     // 초상화: 그림이 있으면 그림, 없으면 이름표 색 박스
     if (ch && !inner) {
       this.portrait.style.display = '';
-      this.portrait.style.background = ch.image ? `center / contain no-repeat url("${ch.image}")` : ch.color;
-      this.portrait.textContent = ch.image ? '' : ch.name;
+      this.portrait.style.background = ch.color;
+      this.portrait.classList.remove('has-img');
+      this.portrait.replaceChildren(ch.name);
+      if (ch.image) {
+        // 그림 파일이 없으면(저장소 클론 등) 색 박스 그대로 둔다
+        const img = h('img', { src: ch.image, alt: ch.name });
+        img.onload = () => {
+          if (this.nameplate.textContent !== ch.name) return; // 이미 다음 대사로 넘어감
+          this.portrait.classList.add('has-img');
+          this.portrait.replaceChildren(img);
+        };
+      }
     } else {
       this.portrait.style.display = 'none';
     }
