@@ -1,0 +1,107 @@
+// 1단계 동작 확인용 테스트 씬 3개: 대사 → 선택지 → 조건 분기
+// 대사 일부는 기획서의 오리지널 대사를 그대로 썼다.
+
+import type { Scene } from '../engine/types';
+
+export const TEST_SCENES: Scene[] = [
+  {
+    id: 'test_01_lines',
+    chapter: 0,
+    title: '테스트 1 · 대사',
+    bg: 'kage_dawn',
+    nodes: [
+      { type: 'line', speaker: '', text: '카게 저택, 새벽. 목검이 바람을 가르는 소리만 마당에 남아 있다.' },
+      { type: 'line', speaker: '가주', text: '사츠키. 칼은 아름답게 휘두르는 것이 아니다. 끝나 있게 하는 것이다.' },
+      { type: 'line', speaker: '사츠키', text: '그렇다면 아버지, 끝나는 순간이 아름다우면 안 되는 건가요.', inner: true },
+      { type: 'goto', scene: 'test_02_choice' },
+    ],
+  },
+  {
+    id: 'test_02_choice',
+    chapter: 0,
+    title: '테스트 2 · 선택지',
+    bg: 'school_gate',
+    nodes: [
+      { type: 'line', speaker: '고죠', text: '어서 와. 네가 카게네 둘째구나.' }, // TODO 대사 검수
+      {
+        type: 'choice',
+        prompt: '고죠에게 어떻게 인사할까?',
+        options: [
+          { label: '"카게 가의 차녀, 사츠키입니다. 신세 지겠습니다."', effect: { affection: { gojo: 5 } } },
+          { label: '"교복이 별로네요. 소매선이 둔해요."', effect: { affection: { gojo: 10 }, alignment: 5 } },
+          { label: '(대답 없이 그의 눈가리개만 응시한다)', effect: { alignment: -10 } },
+        ],
+      },
+      { type: 'line', speaker: '고죠', text: '흐응. 재밌네.' }, // TODO 대사 검수
+      {
+        type: 'choice',
+        prompt: '(숨은 선택지 시험: 성향 −10 이하일 때만 세 번째가 보임)',
+        options: [
+          { label: '고개를 숙인다', effect: { choice: { test_bow: 'bow' } } },
+          { label: '그냥 지나간다', effect: { choice: { test_bow: 'pass' } } },
+          {
+            label: '[가문] 칼자루에 손을 얹은 채 지나간다',
+            if: 'alignment <= -10',
+            effect: { alignment: -5, choice: { test_bow: 'hilt' } },
+          },
+        ],
+      },
+      { type: 'goto', scene: 'test_03_branch' },
+    ],
+  },
+  {
+    id: 'test_03_branch',
+    chapter: 0,
+    title: '테스트 3 · 조건 분기',
+    bg: 'school_gate',
+    nodes: [
+      { type: 'effect', effect: { aesthetic: 1 } },
+      {
+        type: 'branch',
+        cases: [
+          { if: "choices.test_bow == 'hilt' && alignment <= -15", goto: 'test_03_clan' },
+          { if: 'affection.gojo >= 10', goto: 'test_03_gojo' },
+        ],
+        else: 'test_03_plain',
+      },
+    ],
+  },
+  {
+    id: 'test_03_clan',
+    chapter: 0,
+    title: '분기 · 가문',
+    bg: 'night_room',
+    nodes: [
+      { type: 'line', speaker: '사츠키', text: '여기는 적진이다. 잊지 말자.', inner: true }, // TODO 대사 검수
+      { type: 'goto', scene: 'test_end' },
+    ],
+  },
+  {
+    id: 'test_03_gojo',
+    chapter: 0,
+    title: '분기 · 고죠 호감',
+    nodes: [
+      { type: 'line', speaker: '고죠', text: '솔직한 애는 좋아. 선생님 말은 잘 안 듣겠지만.' }, // TODO 대사 검수
+      { type: 'goto', scene: 'test_end' },
+    ],
+  },
+  {
+    id: 'test_03_plain',
+    chapter: 0,
+    title: '분기 · 기본',
+    nodes: [
+      { type: 'line', speaker: '사츠키', text: '아직은 아무것도 판단할 수 없다.', inner: true }, // TODO 대사 검수
+      { type: 'goto', scene: 'test_end' },
+    ],
+  },
+  {
+    id: 'test_end',
+    chapter: 0,
+    title: '테스트 결산',
+    nodes: [
+      { type: 'summary', title: '테스트 결산' },
+      { type: 'line', speaker: '', text: '다음은 아직 데이터가 없는 챕터 1로 이동합니다. "준비 중" 씬이 나오면 정상입니다.' },
+      { type: 'goto', scene: 'ch01_p1' },
+    ],
+  },
+];
