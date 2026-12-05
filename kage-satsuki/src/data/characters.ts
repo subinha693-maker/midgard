@@ -47,6 +47,7 @@ export const CHARACTERS: CharacterInfo[] = [
   { name: '카시모', color: '#5ac8e0', image: 'portraits/kashimo.jpg' },
   { name: '레지', color: '#d9c08a', image: 'portraits/reggie.jpg' },
   { name: '키라라', color: '#7a5ae0', image: 'portraits/kirara.jpg' },
+  { name: '히구루마', color: '#8a7a5a', image: 'portraits/higuruma.jpg' },
   { name: '가주', color: '#6b6b78', image: '' },
   { name: '언니', color: '#9a5a7a', image: '' },
 ];
