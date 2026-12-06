@@ -6,13 +6,15 @@ YM.TitleView = class TitleView {
     this.R = {};
     this.motes = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), r: YM.util.rand(0.5, 2.2), s: YM.util.rand(0.005, 0.03), ph: Math.random() * 6 }));
   }
-  update(dt) { this.t += dt; }
+  update(dt) { this.t += dt; if (this.resetArmed > 0) this.resetArmed -= dt; }
   pointerDown(x, y) {
     if (YM.util.hit(this.R.start, x, y)) {
       this.app.requestFullscreen();
       this.app.startBattle('shibuya_test');
     } else if (YM.util.hit(this.R.reset, x, y)) {
-      if (confirm('저장된 기록을 지울까요?')) YM.storage.reset();
+      // 확인창 대신 두 번 누르기 (일부 환경은 confirm 을 막는다)
+      if (this.resetArmed > 0) { YM.storage.reset(); this.resetArmed = 0; }
+      else this.resetArmed = 3;
     }
   }
   pointerMove() {}
@@ -51,7 +53,7 @@ YM.TitleView = class TitleView {
     const best = st.bestTime != null ? `${st.bestTime}초` : '-';
     R.text(ctx, `전투 ${st.battles}회 · 승리 ${st.wins} · 패배 ${st.losses} · 최단 승리 ${best} · 술식 ${st.skillsCast}회`, W / 2, H * 0.6 + 82, { size: 12, color: '#8f80c0' });
     this.R.reset = { x: W - 110, y: H - 42, w: 100, h: 32 };
-    R.button(ctx, this.R.reset, '기록 지우기', { size: 11, color1: '#2a1a40', color2: '#160c26' });
+    R.button(ctx, this.R.reset, this.resetArmed > 0 ? '한 번 더 누르기' : '기록 지우기', { size: 11, color1: '#2a1a40', color2: '#160c26' });
     R.text(ctx, '주술회전 2차 창작 · 개인용 팬게임', 12, H - 16, { size: 11, color: '#5f5590', align: 'left', weight: 500 });
   }
 };
