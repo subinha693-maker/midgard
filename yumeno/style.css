@@ -1,0 +1,19 @@
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  background: #07051a; overflow: hidden;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+#game { display: block; position: fixed; inset: 0; }
+#rotate {
+  display: none; position: fixed; inset: 0; z-index: 10;
+  background: #07051a; color: #d9ccff; text-align: center;
+  flex-direction: column; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.rotate-icon { font-size: 64px; animation: spin 2s linear infinite; color: #9b7bff; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (orientation: portrait) and (max-width: 900px) {
+  #rotate { display: flex; }
+}
