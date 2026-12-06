@@ -91,12 +91,17 @@ export type Node =
   /** record: battles 에 기록할 이름 (생략하면 battleId). 같은 장면의 난이도 버전을 한 이름으로 기록할 때 */
   | { type: 'battle'; battleId: string; record?: string; goto: Partial<Record<BattleResult, string>> }
   | { type: 'branch'; cases: { if: Condition; goto: string }[]; else: string }
-  | { type: 'effect'; effect: Effect }
+  /** fx: 'artCutIn' 이면 예술적 일격 컷인을 보여 준 뒤 다음 노드로 */
+  | { type: 'effect'; effect: Effect; fx?: 'artCutIn' }
   | { type: 'goto'; scene: string }
   /** 챕터 결산 화면 (변수 요약). 확인하면 다음 노드로 */
   | { type: 'summary'; title: string }
   /** 주 단위 육성 기간 (src/data/training.ts 의 PERIODS id). 끝나면 다음 노드로 */
-  | { type: 'training'; period: string };
+  | { type: 'training'; period: string }
+  /** 엔딩 화면. 갤러리에 id 를 기록하고 타이틀로 */
+  | { type: 'ending'; id: string; title: string; grade: EndingGrade };
+
+export type EndingGrade = 'true' | 'good' | 'bitter' | 'bad' | 'special' | 'hidden';
 
 export interface Scene {
   id: string;

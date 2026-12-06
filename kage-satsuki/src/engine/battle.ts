@@ -60,11 +60,13 @@ export interface ExtraAction {
   damage?: number;
 }
 
-/** 지원 요청을 할 수 있는 동료 (호감도 40 이상일 때) */
+/** 지원 요청을 할 수 있는 동료 (호감도 40 이상일 때. 호감도가 없는 인물은 always) */
 export interface AllyDef {
-  id: CharId;
+  id: string;
   name: string;
   text: string;
+  /** 호감도와 상관없이 지원 가능 (언니·쵸소처럼 호감도가 없는 동료) */
+  always?: boolean;
 }
 
 export type VowId = 'no_stealth' | 'no_defend';
@@ -91,6 +93,8 @@ export interface BattleDef {
   recommendVow?: VowId;
   /** 속박 선택을 건너뛴다 (튜토리얼 등) */
   noVow?: boolean;
+  /** 조건식이 참이면 은기척골이 안 통하는 상대에게도 첫 공격 1회만 기습 판정 */
+  firstStrikeIf?: string;
 }
 
 /** 수치 (조정은 여기서) */
@@ -155,7 +159,7 @@ export type Action =
   | { type: 'extra'; index: number }
   | { type: 'reveal' }
   | { type: 'simple_domain' }
-  | { type: 'support'; ally: CharId };
+  | { type: 'support'; ally: string };
 
 export interface BattleState {
   def: BattleDef;
@@ -184,6 +188,8 @@ export interface BattleState {
   revealed: boolean;
   revealCounter: boolean;
   supportUsed: boolean;
+  /** firstStrikeIf 로 첫 기습을 이미 썼는지 */
+  firstStrikeUsed: boolean;
   artSuccess: number;
   log: string[];
   result?: BattleResult;
@@ -226,6 +232,7 @@ export function createBattle(def: BattleDef, rng: Rng = Math.random, gs?: GameSt
     revealed: false,
     revealCounter: false,
     supportUsed: false,
+    firstStrikeUsed: false,
     artSuccess: 0,
     log: [...(def.intro ?? [])],
     pendingEffects: [],
@@ -242,7 +249,7 @@ export interface ActionInfo {
   enabled: boolean;
   note?: string;
   index?: number;
-  ally?: CharId;
+  ally?: string;
 }
 
 const vowBlocks = (b: BattleState): Action['type'][] =>
@@ -302,7 +309,7 @@ export function availableActions(b: BattleState, gs: GameState): ActionInfo[] {
 
 /** 지원 요청이 가능한 동료 (호감도 40 이상) */
 export function supportAllies(b: BattleState, gs: GameState): AllyDef[] {
-  return (b.def.allies ?? []).filter((a) => (gs.affection[a.id] ?? 0) >= 40);
+  return (b.def.allies ?? []).filter((a) => a.always || (gs.affection[a.id as CharId] ?? 0) >= 40);
 }
 
 /** 주력 강화 베기를 쓸 수 있는지 */
@@ -314,6 +321,13 @@ export function blackFlashWindow(b: BattleState): { center: number; width: numbe
   if (b.zone > 0) width += TUNING.blackFlash.zoneWindow;
   if (b.vow === 'no_defend') width += TUNING.vow.windowBonus;
   return { center: b.bfCenter, width };
+}
+
+/** firstStrikeIf: 조건이 맞으면 첫 공격 한 번만 기습 (immune 상대여도) */
+function firstStrike(b: BattleState, gs: GameState): boolean {
+  if (!b.def.firstStrikeIf || b.firstStrikeUsed) return false;
+  b.firstStrikeUsed = true;
+  return evalCondition(b.def.firstStrikeIf, gs);
 }
 
 function stealthWorks(b: BattleState): boolean {
@@ -376,8 +390,14 @@ export function act(b: BattleState, a: Action, gs: GameState, rng: Rng = Math.ra
       } else if (e.offWeakMult && katana) {
         msg += ' 가문의 칼날이 형태째 갈랐다.';
       }
+      const first = firstStrike(b, gs);
+      if (first) {
+        dmg *= TUNING.stealthMult.none;
+        gauge += TUNING.gauge.stealth;
+        L('단 한 번, 선이 먼저 닿았다.');
+      }
       const wasStealth = b.stealth;
-      if (b.stealth) {
+      if (b.stealth && !first) {
         dmg *= stealthMult(b);
         gauge += r === 'half' ? TUNING.gauge.stealth / 2 : TUNING.gauge.stealth;
         msg = `기습! ${msg}${r === 'half' ? ' (감각으로 반쯤 읽혔다)' : ''}`;
@@ -443,10 +463,12 @@ export function act(b: BattleState, a: Action, gs: GameState, rng: Rng = Math.ra
     case 'art': {
       if (b.gauge < TUNING.gauge.max) return b;
       b.gauge = 0;
-      const surprise = b.stealth;
+      const first = firstStrike(b, gs);
+      if (first) L('단 한 번, 선이 먼저 닿았다.');
+      const surprise = b.stealth || first;
       b.stealth = false;
       if (a.part === b.weakPart) {
-        let dmg = TUNING.art.weak * (surprise ? stealthMult(b) : 1);
+        let dmg = TUNING.art.weak * (first ? TUNING.stealthMult.none : surprise ? stealthMult(b) : 1);
         dmg = Math.round(dmg);
         hitEnemy(b, dmg);
         b.artSuccess++;

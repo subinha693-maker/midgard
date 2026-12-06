@@ -3,7 +3,7 @@
 
 import { evalCondition } from './condition';
 import { applyEffect, clampState } from './state';
-import { STAT_IDS, type CharId, type Condition, type GameState, type StatId, type Stats } from './types';
+import { STAT_IDS, type CharId, type Condition, type Effect, type GameState, type StatId, type Stats } from './types';
 
 export type Rng = () => number;
 
@@ -48,6 +48,11 @@ export interface ItemDef {
   price: number;
   /** 디자인이 흉한 물건: 고를 때 사츠키가 망설인다 */
   ugly?: boolean;
+  /** gift: 선물(기본) / gear: 장비, 사면 바로 효과·하나만 / heal: 회복, 가방에서 사용 */
+  kind?: 'gift' | 'gear' | 'heal';
+  /** 장비·회복 효과 */
+  effect?: Effect;
+  desc?: string;
 }
 
 export interface ShopDef {
@@ -96,6 +101,10 @@ export interface PeriodDef {
   available: Partial<Record<CharId, Condition>>;
   /** 열린 임무 등급 */
   missionRanks: string[];
+  /** 시작하는 달 (상단 띠의 ○월 ○주차) */
+  month?: number;
+  /** 만날 수 없는 인물의 이유 (기본 화면에서 회색 카드 아래 한 줄) */
+  away?: Partial<Record<CharId, string>>;
 }
 
 export interface TrainingData {
@@ -427,9 +436,38 @@ export function giveGift(d: TrainingData, s: GameState, who: CharId, item: strin
 export function buy(d: TrainingData, s: GameState, item: string): boolean {
   const it = findItem(d, item);
   if (!it || s.money < it.price) return false;
+  if (it.kind === 'gear' && s.inventory[item]) return false; // 장비는 하나만
   s.money -= it.price;
   s.inventory[item] = (s.inventory[item] ?? 0) + 1;
+  if (it.kind === 'gear' && it.effect) applyEffect(s, it.effect);
   return true;
+}
+
+/** 회복 아이템 사용 */
+export function useItem(d: TrainingData, s: GameState, item: string): boolean {
+  const it = findItem(d, item);
+  if (!it || it.kind !== 'heal' || !s.inventory[item]) return false;
+  s.inventory[item]--;
+  if (s.inventory[item] <= 0) delete s.inventory[item];
+  applyEffect(s, it.effect);
+  return true;
+}
+
+/** 선물로 줄 수 있는 물건 (장비·회복 제외) */
+export const isGift = (d: TrainingData, item: string) => (findItem(d, item)?.kind ?? 'gift') === 'gift';
+
+/** 상단 띠: ○월 ○주차 */
+export function calendar(period: PeriodDef, weekIndex: number): { month: number; week: number } {
+  const start = period.month ?? 4;
+  return { month: ((start - 1 + Math.floor(weekIndex / 4)) % 12) + 1, week: (weekIndex % 4) + 1 };
+}
+
+/** 이 기간에 만날 수 없는 인물과 이유 */
+export function awayChars(d: TrainingData, period: PeriodDef, s: GameState): { id: CharId; reason: string }[] {
+  const avail = availableChars(d, period, s);
+  return d.people
+    .filter((p) => !avail.includes(p.id))
+    .map((p) => ({ id: p.id, reason: period.away?.[p.id] ?? '이번 기간에는 만날 수 없다' }));
 }
 
 // ───────── 호감도 단계 이벤트 ─────────

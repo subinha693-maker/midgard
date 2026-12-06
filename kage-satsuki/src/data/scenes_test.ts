@@ -2,6 +2,7 @@
 // 대사 일부는 기획서의 오리지널 대사를 그대로 썼다.
 
 import type { Scene } from '../engine/types';
+import { battlesExt } from './story/battles-ext';
 
 export const TEST_SCENES: Scene[] = [
   {
@@ -122,7 +123,8 @@ export const TEST_SCENES: Scene[] = [
           { label: '특급 주령 (영역전개 · 간이영역 필요)', goto: 'test_b_domain' },
           { label: '지원 요청 시험 (호감도 40 이상 동료)', goto: 'test_b_support' },
           { label: '육성 1주 해 보기', goto: 'test_training' },
-          { label: '그만하고 챕터 1로 (준비 중)', goto: 'ch01_p1' },
+          { label: '2~5차 전투 25개 →', goto: 'test_ext_battles' },
+          { label: '그만하고 챕터 1로', goto: 'ch01_p1' },
         ],
       },
     ],
@@ -187,4 +189,33 @@ export const TEST_SCENES: Scene[] = [
       { type: 'goto', scene: 'test_04_battles' },
     ],
   },
+  {
+    id: 'test_ext_battles',
+    chapter: 0,
+    title: '테스트 6 · 2~5차 전투',
+    bg: 'ruin',
+    nodes: [
+      {
+        type: 'choice',
+        prompt: '2~5차 전투 25개. 결과는 저장되지만 이야기는 진행되지 않습니다.',
+        options: [
+          ...battlesExt.map((b) => ({ label: `${b.id.replace(/^ch(\d+)_.*/, '$1장')} · ${b.title}`, goto: `test_x_${b.id}` })),
+          { label: '← 전투 시험으로', goto: 'test_04_battles' },
+        ],
+      },
+    ],
+  },
+  ...battlesExt.map(
+    (b): Scene => ({
+      id: `test_x_${b.id}`,
+      chapter: 0,
+      title: '테스트 6 · 2~5차 전투',
+      bg: 'ruin',
+      nodes: [
+        { type: 'battle', battleId: b.id, goto: {} },
+        { type: 'summary', title: '전투 기록' },
+        { type: 'goto', scene: 'test_ext_battles' },
+      ],
+    }),
+  ),
 ];

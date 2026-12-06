@@ -52,6 +52,11 @@ export const CHARACTERS: CharacterInfo[] = [
   { name: '정보원', color: '#5a5048', image: '' },
   { name: '가주', color: '#6b6b78', image: '' },
   { name: '언니', color: '#9a5a7a', image: '' },
+  { name: '야가', color: '#7a6a58', image: '' },
+  { name: '이지치', color: '#6a7a8a', image: '' },
+  { name: '준페이', color: '#8a9a6a', image: '' },
+  { name: '사자', color: '#5a4a4a', image: '' },
+  { name: '사범', color: '#6a5a4a', image: '' },
 ];
 
 /** 호감도 표시용 이름 */

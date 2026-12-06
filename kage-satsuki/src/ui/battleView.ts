@@ -1,6 +1,8 @@
 // 전투 화면. 계산은 engine/battle.ts, 여기는 그리기와 입력만.
 
 import { findCharacter } from '../data/characters';
+import { sfx } from './audio';
+import { cutIn, invert, shake } from './fx';
 import {
   act,
   availableActions,
@@ -95,8 +97,26 @@ export function mountBattle(
       picking = null;
       timingPart = null;
       cancelAnimationFrame(raf);
+      const before = { hp: b.playerHp, bf: b.blackFlashes, art: b.artSuccess, log: b.log.length };
       act(b, a, gs);
       draw();
+      // 연출: 흑섬·예술적 일격 → 섬광+컷인, 영역전개 → 색 반전, 맞으면 흔들림
+      const fresh = b.log.slice(before.log).join('\n');
+      if (b.blackFlashes > before.bf) {
+        sfx('blackflash');
+        void cutIn('흑섬');
+      } else if (b.artSuccess > before.art) {
+        sfx('art');
+        void cutIn('예술적 일격');
+      } else if (a.type === 'slash') sfx('slash');
+      if (fresh.includes('영역전개')) {
+        sfx('domain');
+        invert();
+      }
+      if (b.playerHp < before.hp) {
+        sfx('hit');
+        shake(panel);
+      }
     };
 
     function timingBar(part: string) {

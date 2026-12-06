@@ -2,7 +2,7 @@
 
 import { compileCondition, evalCondition } from './condition';
 import { applyEffect } from './state';
-import type { BattleResult, ChoiceOption, Effect, GameState, LogEntry, Node, Position, Scene } from './types';
+import type { BattleResult, ChoiceOption, Effect, EndingGrade, GameState, LogEntry, Node, Position, Scene } from './types';
 
 /** 화면이 보여 줘야 하는 것 */
 export type Display =
@@ -11,6 +11,7 @@ export type Display =
   | { kind: 'battle'; scene: Scene; battleId: string }
   | { kind: 'summary'; scene: Scene; title: string }
   | { kind: 'training'; scene: Scene; period: string }
+  | { kind: 'ending'; scene: Scene; id: string; title: string; grade: EndingGrade }
   | { kind: 'end'; scene: Scene };
 
 export const PLACEHOLDER_PREFIX = '__placeholder__:';
@@ -35,11 +36,31 @@ export class Runner {
   state: GameState;
   pos: Position;
   log: LogEntry[] = [];
+  /** 효과가 적용될 때마다 불린다 (화면의 알림 토스트용) */
+  onEffect?: (e: Effect) => void;
+  /** 효과 노드의 연출 (화면이 꺼내 가서 재생) */
+  fxQueue: string[] = [];
 
   constructor(scenes: Scene[], state: GameState, pos: Position) {
     this.scenes = new Map(scenes.map((s) => [s.id, s]));
     this.state = state;
     this.pos = { ...pos };
+  }
+
+  private apply(e: Effect | undefined) {
+    if (!e) return;
+    applyEffect(this.state, e);
+    this.onEffect?.(e);
+  }
+
+  /** 육성 노드 뒤에 이어지는 이야기 장면 (「원작 사건으로」 안내용) */
+  nextSceneAfter(): Scene | undefined {
+    const nodes = this.scene.nodes;
+    for (let i = this.pos.index + 1; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n.type === 'goto') return this.scenes.get(n.scene);
+    }
+    return undefined;
   }
 
   getScene(id: string): Scene {
@@ -83,8 +104,11 @@ export class Runner {
           return { kind: 'summary', scene, title: node.title };
         case 'training':
           return { kind: 'training', scene, period: node.period };
+        case 'ending':
+          return { kind: 'ending', scene, id: node.id, title: node.title, grade: node.grade };
         case 'effect':
-          applyEffect(this.state, node.effect);
+          this.apply(node.effect);
+          if (node.fx) this.fxQueue.push(node.fx);
           this.pos.index++;
           continue;
         case 'goto':
@@ -120,7 +144,7 @@ export class Runner {
     const option = node.options[optionIndex];
     if (!option || !evalCondition(option.if, this.state)) throw new Error('고를 수 없는 선택지');
     this.log.push({ speaker: '', text: option.label, choice: true });
-    applyEffect(this.state, option.effect);
+    this.apply(option.effect);
     if (option.goto) this.jump(option.goto);
     else this.pos.index++;
     return this.current();
@@ -139,7 +163,7 @@ export class Runner {
   finishBattle(result: BattleResult, effects: Effect[] = []): Display {
     const node = this.scene.nodes[this.pos.index];
     if (node?.type !== 'battle') throw new Error('지금은 전투가 아님');
-    for (const e of effects) applyEffect(this.state, e);
+    for (const e of effects) this.apply(e);
     this.state.battles[node.record ?? node.battleId] = result;
     const target = node.goto[result];
     if (target) this.jump(target);

@@ -1,6 +1,7 @@
 // 디버그 메뉴: 모든 변수를 직접 고치고 원하는 씬으로 이동 (분기 테스트용)
 
 import { BATTLES } from '../data/battles';
+import { ENDING_EVAL_SCENE, evaluateEnding, GRADE_LABEL } from '../data/index';
 import { TRAINING } from '../data/training';
 import { STAT_LABELS } from './trainingView';
 import { CHAR_LABELS } from '../data/characters';
@@ -182,6 +183,8 @@ export function openDebugPanel(
           },
         }, '추가'),
       ),
+      h('h3', {}, '엔딩 판정'),
+      endingPreview(),
       h('h3', {}, '씬 이동'),
       sceneSelect,
       sceneFree,
@@ -200,10 +203,27 @@ export function openDebugPanel(
         h('button.primary', {
           onclick: () => close({ state: clampState(draft), jumpTo: sceneFree.value.trim() || sceneSelect.value }),
         }, '적용 후 씬 처음으로'),
+        h('button', { onclick: () => close({ state: clampState(draft), jumpTo: ENDING_EVAL_SCENE }) }, '적용 후 엔딩 판정으로'),
         h('button', { onclick: () => { draft = createInitialState(); render(); } }, '변수 초기화'),
         h('button', { onclick: () => close(null) }, '닫기'),
       ),
     );
+  }
+
+  /** 지금 고친 변수로 판정하면 어느 엔딩인지 (상태는 바뀌지 않음) */
+  function endingPreview() {
+    const out = h('p.muted', {}, '변수를 고친 뒤 눌러 보세요.');
+    const btn = h('button.small', {
+      onclick: () => {
+        try {
+          const e = evaluateEnding(clampState(cloneState(draft)));
+          out.textContent = `→ ${GRADE_LABEL[e.grade]} 「${e.title}」 (${e.id})`;
+        } catch (err) {
+          out.textContent = `판정 실패: ${(err as Error).message}`;
+        }
+      },
+    }, '이 변수로 판정');
+    return h('div.btn-row', {}, btn, out);
   }
 
   render();

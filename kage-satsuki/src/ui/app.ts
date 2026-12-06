@@ -1,17 +1,19 @@
-// 화면 전체: 타이틀 / 대화 / 선택지 / 전투(임시) / 결산 / 저장·불러오기 / 로그 / 디버그 / 엔딩 도감(임시)
+// 화면 전체: 타이틀 / 대화 / 선택지 / 전투 / 육성(기본 화면) / 결산 / 엔딩 / 저장·불러오기 / 로그 / 디버그 / 엔딩 갤러리
 
 import { getBackground } from '../data/backgrounds';
 import { findBattle } from '../data/battles';
 import { findCharacter } from '../data/characters';
-import { SCENES, START_SCENE } from '../data/index';
+import { ENDINGS, GRADE_LABEL, SCENES, START_SCENE } from '../data/index';
 import { Runner, type Display } from '../engine/runner';
-import { listSlots, loadSlot, saveSlot, SLOT_COUNT } from '../engine/save';
+import { listSlots, loadSlot, recordEnding, saveSlot, seenEndings, SLOT_COUNT } from '../engine/save';
 import { cloneState, createInitialState } from '../engine/state';
 import { BATTLE_RESULTS, type BattleResult, type GameState } from '../engine/types';
 import { openDebugPanel } from './debugPanel';
 import { clear, h } from './dom';
 import { mountBattle } from './battleView';
-import { mountTraining, notebookView } from './trainingView';
+import { mountHub, notebookView } from './trainingView';
+import { bgm, type BgmName } from './audio';
+import { chapterCard, cutIn, effectToasts } from './fx';
 import { iconEl, petals } from './decor';
 import { statusView } from './statusView';
 
@@ -36,6 +38,8 @@ export class App {
   private skipBtn!: HTMLButtonElement;
   private badgeEl!: HTMLElement;
   private skip = false;
+  /** 챕터 타이틀 카드: 마지막으로 보여 준 장 */
+  private lastChapter = -1;
 
   // 타이핑
   private fullText = '';
@@ -61,6 +65,7 @@ export class App {
   showTitle() {
     this.stopTimers();
     this.runner = null;
+    bgm(null);
     clear(this.root);
     const screen = h(
       'div.title-screen',
@@ -75,7 +80,7 @@ export class App {
         {},
         h('button.primary', { onclick: () => this.newGame() }, '새 게임'),
         h('button', { onclick: () => this.openSlots('load') }, '불러오기'),
-        h('button', { onclick: () => this.showGallery() }, '엔딩 도감'),
+        h('button', { onclick: () => this.showGallery() }, '엔딩 갤러리'),
         h('button', {
           onclick: () =>
             this.openDebug(createInitialState(), START_SCENE, (r) => {
@@ -88,13 +93,32 @@ export class App {
   }
 
   private showGallery() {
+    let seen: string[] = [];
+    try {
+      seen = seenEndings();
+    } catch {
+      /* 저장소 막힘 */
+    }
     clear(this.root);
     this.root.append(
       h(
-        'div.title-screen',
+        'div.title-screen.gallery-screen',
         {},
-        h('h2', {}, '엔딩 도감'),
-        h('p.muted', {}, '준비 중입니다. 4단계(엔딩 판정기)에서 23개 엔딩과 달성 기록이 들어갑니다.'),
+        h('h2', {}, '엔딩 갤러리'),
+        h('p.muted', {}, `${seen.filter((id) => ENDINGS.some((e) => e.id === id)).length} / ${ENDINGS.length}`),
+        h(
+          'div.gallery',
+          {},
+          ENDINGS.map((e) => {
+            const got = seen.includes(e.id);
+            return h(
+              'div.gal-cell.' + e.grade + (got ? '' : '.locked'),
+              {},
+              h('small', {}, got ? GRADE_LABEL[e.grade] : '???'),
+              h('b', {}, got ? e.title : '???'),
+            );
+          }),
+        ),
         h('div.menu', {}, h('button', { onclick: () => this.showTitle() }, '돌아가기')),
       ),
     );
@@ -109,6 +133,8 @@ export class App {
   private startGame(state: GameState, sceneId: string, index = 0, log: Runner['log'] = []) {
     this.runner = new Runner(SCENES, state, { scene: sceneId, index });
     this.runner.log = log;
+    this.runner.onEffect = (e) => effectToasts(e);
+    this.lastChapter = -1;
     this.buildGameScreen();
     this.render(this.runner.current());
   }
@@ -182,6 +208,21 @@ export class App {
 
   private render(d: Display) {
     this.stopTimers();
+    // 효과 노드의 연출(컷인)을 먼저 재생하고 이어 간다
+    const fx = this.runner?.fxQueue.shift();
+    if (fx === 'artCutIn') {
+      this.modalOpen = true;
+      void cutIn('예술적 일격').then(() => {
+        this.modalOpen = false;
+        this.render(d);
+      });
+      return;
+    }
+    if (d.scene.chapter && d.scene.chapter !== this.lastChapter) {
+      if (this.lastChapter !== -1 || d.kind === 'line') chapterCard(d.scene.chapter, d.scene.title.split(' · ')[0]);
+      this.lastChapter = d.scene.chapter;
+    }
+    bgm(this.bgmFor(d));
     const bg = getBackground(d.scene.bg);
     this.stage.style.background = bg.gradient;
     this.bgImg.style.backgroundImage = bg.image ? `url("${bg.image}")` : '';
@@ -246,7 +287,14 @@ export class App {
       case 'training':
         this.dialog.classList.add('dim');
         this.layer.classList.add('active');
-        mountTraining(this.layer, d.period, this.runner!.state, () => this.render(this.runner!.finishTraining()));
+        mountHub(this.layer, d.period, this.runner!.state, {
+          eventTitle: this.runner!.nextSceneAfter()?.title,
+          ask: (m, yes) => this.ask(m, yes),
+          onDone: () => this.render(this.runner!.finishTraining()),
+        });
+        break;
+      case 'ending':
+        this.showEnding(d.id, d.title, d.grade);
         break;
       case 'summary':
         this.dialog.classList.add('dim');
@@ -266,6 +314,42 @@ export class App {
         this.showLine('', '— 끝 — (화면을 누르면 타이틀로)', false);
         break;
     }
+  }
+
+  private bgmFor(d: Display): BgmName | null {
+    switch (d.kind) {
+      case 'training':
+        return 'home';
+      case 'battle': {
+        const def = findBattle(d.battleId);
+        return def && (def.enemy.domain || def.mode === 'survive' || /sukuna|final|boss/.test(def.id)) ? 'boss' : 'battle';
+      }
+      case 'ending':
+        return d.grade === 'bad' || d.grade === 'bitter' ? 'sad' : 'ending';
+      default:
+        return 'daily';
+    }
+  }
+
+  /** 엔딩: 검은 화면에 등급과 제목, 갤러리에 기록 */
+  private showEnding(id: string, title: string, grade: keyof typeof GRADE_LABEL) {
+    try {
+      recordEnding(id);
+    } catch {
+      /* 저장소 막힘: 화면만 보여 준다 */
+    }
+    if (this.skip) this.toggleSkip();
+    this.layer.classList.add('active');
+    this.layer.append(
+      h(
+        'div.ending-screen.' + grade,
+        { onclick: (e: Event) => e.stopPropagation() },
+        h('div.ending-grade', {}, GRADE_LABEL[grade]),
+        h('div.ending-title', {}, title),
+        h('div.ending-line'),
+        h('div.btn-row', {}, h('button.primary', { onclick: () => this.showTitle() }, '타이틀로')),
+      ),
+    );
   }
 
   private showLine(speaker: string, text: string, inner: boolean) {

@@ -51,3 +51,21 @@ export function deleteSlot(slot: number, store: KV = defaultStore()) {
 export function listSlots(store: KV = defaultStore()): (SaveData | null)[] {
   return Array.from({ length: SLOT_COUNT }, (_, i) => loadSlot(i, store));
 }
+
+// ───────── 엔딩 갤러리 (세이브 슬롯과 따로, 한 번 본 엔딩은 계속 남는다) ─────────
+
+const ENDINGS_KEY = 'kage-satsuki/endings';
+
+export function seenEndings(store: KV = defaultStore()): string[] {
+  try {
+    const v = JSON.parse(store.getItem(ENDINGS_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordEnding(id: string, store: KV = defaultStore()) {
+  const seen = seenEndings(store);
+  if (!seen.includes(id)) store.setItem(ENDINGS_KEY, JSON.stringify([...seen, id]));
+}

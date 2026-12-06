@@ -2,7 +2,8 @@
 // 수치는 1차 제안값 (밸런스 단계에서 조정). 취향은 기획서 초안대로이며 공식 프로필과 다를 수 있음.
 // 대사는 전부 오리지널. 검수 전이라 // TODO 대사 검수
 
-import type { Line, PersonDef, ScheduleDef, TrainingData } from '../engine/training';
+import type { ItemDef, Line, PeriodDef, PersonDef, ScheduleDef, TrainingData } from '../engine/training';
+import { periodsExt } from './story/periods-ext';
 
 const CLASSMATES = ['itadori', 'fushiguro', 'kugisaki'] as const;
 
@@ -38,6 +39,7 @@ const SCHEDULES: ScheduleDef[] = [
       { id: 'm3', label: '3급 주령 퇴치', gains: { technique: 7, energy: 7, barrier: 7, stamina: 7, strength: 7 }, fatigue: 18, stress: 6, mission: { rank: '3급', difficulty: 60, reward: 4000 }, partner: 'mission' },
       { id: 'm2', label: '2급 주령 퇴치', gains: { technique: 11, energy: 11, barrier: 11, stamina: 11, strength: 11 }, fatigue: 22, stress: 8, mission: { rank: '2급', difficulty: 150, reward: 7000 }, partner: 'mission' },
       { id: 'm1', label: '1급 주령 퇴치', gains: { technique: 16, energy: 16, barrier: 16, stamina: 16, strength: 16 }, fatigue: 28, stress: 10, mission: { rank: '1급', difficulty: 280, reward: 12000 }, partner: 'mission' },
+      { id: 'm0', label: '특급 주령 퇴치', gains: { technique: 22, energy: 22, barrier: 22, stamina: 22, strength: 22 }, fatigue: 34, stress: 14, mission: { rank: '특급', difficulty: 420, reward: 20000 }, partner: 'mission' },
     ],
   },
   {
@@ -64,7 +66,7 @@ const SCHEDULES: ScheduleDef[] = [
   },
 ];
 
-const ITEMS = [
+const ITEMS: ItemDef[] = [
   { id: 'movie_ticket', label: '영화 티켓', price: 1800 },
   { id: 'big_snack', label: '큰 사이즈 간식', price: 600 },
   { id: 'bunko', label: '문고본', price: 900 },
@@ -79,9 +81,21 @@ const ITEMS = [
   { id: 'good_tie', label: '좋은 넥타이', price: 4500 },
   { id: 'ugly_keyholder', label: '번쩍이는 캐릭터 키홀더', price: 300, ugly: true },
   { id: 'ugly_mug', label: '눈알 무늬 머그컵', price: 800, ugly: true },
+  // 장비: 사면 바로 스탯이 오르고 하나만 살 수 있다
+  { id: 'whetstone', label: '고급 숫돌', price: 6000, kind: 'gear', effect: { stats: { strength: 20 } }, desc: '근력 +20' },
+  { id: 'talisman', label: '수련용 부적', price: 6000, kind: 'gear', effect: { stats: { technique: 20 } }, desc: '술식 +20' },
+  { id: 'rosary', label: '주력 염주', price: 6000, kind: 'gear', effect: { stats: { energy: 20 } }, desc: '주력량 +20' },
+  { id: 'barrier_book', label: '결계 교본', price: 5000, kind: 'gear', effect: { stats: { barrier: 20 } }, desc: '결계술 +20' },
+  { id: 'wrist_guard', label: '주구 손목 보호대', price: 5000, kind: 'gear', effect: { stats: { stamina: 20 } }, desc: '체력 +20' },
+  // 회복: 가방에 넣어 두고 쓴다 (칸을 쓰지 않음)
+  { id: 'tonic', label: '피로 회복제', price: 1500, kind: 'heal', effect: { fatigue: -30 }, desc: '피로 −30' },
+  { id: 'herb_tea', label: '한방 차', price: 1200, kind: 'heal', effect: { stress: -25 }, desc: '스트레스 −25' },
+  { id: 'onsen_ticket', label: '온천 이용권', price: 4000, kind: 'heal', effect: { fatigue: -40, stress: -40 }, desc: '피로·스트레스 −40' },
 ];
 
 const SHOPS = [
+  { id: 'gear', label: '주구점', items: ['whetstone', 'talisman', 'rosary', 'barrier_book', 'wrist_guard'] },
+  { id: 'pharmacy', label: '약방', items: ['tonic', 'herb_tea', 'onsen_ticket'] },
   { id: 'bookstore', label: '서점', items: ['bunko', 'movie_ticket', 'ugly_keyholder'] },
   { id: 'kimono', label: '기모노 가게', items: ['accessory', 'good_tie', 'cosmetics'] },
   { id: 'downtown', label: '번화가', items: ['movie_ticket', 'big_snack', 'sports_gear', 'weapon_care', 'cosmetics', 'ugly_mug', 'ugly_keyholder'] },
@@ -388,9 +402,15 @@ export const TRAINING: TrainingData = {
   shops: SHOPS,
   topics: TOPICS,
   people: PEOPLE,
-  periods: [
+  periods: [] as PeriodDef[],
+};
+
+// 월은 원작 흐름에 맞춘 대략값 (추측)
+TRAINING.periods.push(
     {
       id: 'p1_enroll',
+      month: 4,
+      away: { nanami: '아직 만난 적이 없다' },
       title: '입학 직후',
       weeks: 1,
       available: { itadori: '', fushiguro: '', kugisaki: '', maki: '', gojo: '' },
@@ -398,6 +418,8 @@ export const TRAINING: TrainingData = {
     },
     {
       id: 'p2_first',
+      month: 5,
+      away: { nanami: '아직 만난 적이 없다' },
       title: '첫 임무 뒤',
       weeks: 2,
       available: { itadori: '', fushiguro: '', kugisaki: '', maki: '', gojo: '' },
@@ -406,6 +428,8 @@ export const TRAINING: TrainingData = {
     {
       // 이타도리는 소년원 이후 모습을 감춘다
       id: 'p3_gap1',
+      month: 6,
+      away: { itadori: '소년원 이후 행방불명', nanami: '아직 만난 적이 없다' },
       title: '공백기 (1)',
       weeks: 2,
       available: { fushiguro: '', kugisaki: '', maki: '', gojo: '' },
@@ -413,6 +437,8 @@ export const TRAINING: TrainingData = {
     },
     {
       id: 'p4_gap2',
+      month: 7,
+      away: { itadori: '소년원 이후 행방불명' },
       title: '공백기 (2)',
       weeks: 2,
       available: { fushiguro: '', kugisaki: '', maki: '', gojo: '', nanami: '' },
@@ -421,13 +447,30 @@ export const TRAINING: TrainingData = {
     {
       // 이타도리가 살아 있는 걸 숨겨 준 경우에만 몰래 만날 수 있다
       id: 'p5_exchange',
+      month: 8,
+      away: { itadori: '다들 죽은 줄 안다 (살아 있다는 걸 숨겨 줬다면 몰래 만날 수 있다)' },
       title: '교류회 준비',
       weeks: 5,
       available: { itadori: "choices.report == 'hide'", fushiguro: '', kugisaki: '', maki: '', gojo: '', nanami: '' },
       missionRanks: ['4급', '3급', '2급', '1급'],
     },
-  ],
+);
+
+// 2차~5차 (스토리 데이터 묶음의 periods-ext)
+const EXT_META: Record<string, Pick<PeriodDef, 'month' | 'away'>> = {
+  p6_after: { month: 9 },
+  p7_autumn: { month: 10 },
+  p8_halloween: { month: 10, away: { itadori: '가문에 돌아가 있다', fushiguro: '가문에 돌아가 있다', kugisaki: '가문에 돌아가 있다', maki: '가문에 돌아가 있다', gojo: '가문에 돌아가 있다', nanami: '가문에 돌아가 있다' } },
+  p9_culling: {
+    month: 11,
+    away: { gojo: '옥문강에 봉인되었다', kugisaki: '시부야 이후 의식 불명', nanami: '시부야에서 전사했다', itadori: '가문에 돌아가 있다', fushiguro: '가문에 돌아가 있다', maki: '가문에 돌아가 있다' },
+  },
+  p10_before_final: {
+    month: 12,
+    away: { fushiguro: '스쿠나에게 몸을 빼앗겼다', kugisaki: '시부야 이후 의식 불명', nanami: '시부야에서 전사했다' },
+  },
 };
+for (const p of periodsExt) TRAINING.periods.push({ ...p, ...EXT_META[p.id] });
 
 /** 대련 상대 (호감도 인물이 아닌 상대는 연출만) */
 export const SPAR_PARTNERS = ['maki', '판다', '이누마키'];

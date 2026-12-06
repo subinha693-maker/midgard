@@ -3,11 +3,20 @@
 
 import type { AllyDef, BattleDef, EnemyDef } from '../engine/battle';
 import type { CharId } from '../engine/types';
+import { battlesExt, enemiesExt } from './story/battles-ext';
 import { TRAINING } from './training';
 
+/** 호감도가 없는 동료 (언제나 지원 가능) */
+const EXTRA_ALLIES: Record<string, AllyDef> = {
+  sister: { id: 'sister', name: '언니', text: '언니가 같은 각도로 칼을 겹쳤다.', always: true },
+  choso: { id: 'choso', name: '쵸소', text: '쵸소의 피가 화살처럼 쏟아져 상대의 시야를 가렸다.', always: true }, // TODO 대사 검수
+};
+
 /** 지원 요청 동료 (문장은 training.ts 의 인물 데이터) */
-const ally = (id: CharId): AllyDef => {
-  const p = TRAINING.people.find((x) => x.id === id)!;
+const ally = (id: CharId | string): AllyDef => {
+  if (EXTRA_ALLIES[id]) return EXTRA_ALLIES[id];
+  const p = TRAINING.people.find((x) => x.id === id);
+  if (!p) throw new Error(`없는 동료: ${id}`);
   return { id, name: p.name, text: p.support };
 };
 
@@ -264,5 +273,9 @@ BATTLES.push(
     intro: ['장막 틈으로 스며든 낯선 주력. 고전 깊은 곳으로 향하고 있다.'], // TODO 대사 검수
   },
 );
+
+// ── 2차~5차 (스토리 데이터 묶음의 battles-ext) ──
+BATTLES.push(...battlesExt.map((d): BattleDef => ({ ...d, allies: d.allies?.map(ally) })));
+export const ALL_ENEMIES = { ...ENEMIES, ...enemiesExt };
 
 export const findBattle = (id: string) => BATTLES.find((b) => b.id === id);

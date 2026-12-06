@@ -16,7 +16,7 @@ function play(seed: number, state = createInitialState(), start = START_SCENE, p
   const r = new Runner(SCENES, state, { scene: start, index: 0 });
   const seen = new Set<string>();
   let d = r.current();
-  for (let i = 0; i < 5000 && d.kind !== 'end'; i++) {
+  for (let i = 0; i < 5000 && d.kind !== 'end' && d.kind !== 'ending' && d.scene.id !== 'ch08_01'; i++) {
     seen.add(d.scene.id);
     if (d.kind === 'choice') {
       const k = pick?.(d.scene.id, d.options.length) ?? Math.floor(rng() * d.options.length);
@@ -26,7 +26,7 @@ function play(seed: number, state = createInitialState(), start = START_SCENE, p
     else d = r.advance();
   }
   seen.add(r.pos.scene);
-  return { r, seen, ended: d.kind === 'end' };
+  return { r, seen, ended: d.scene.id === 'ch08_01' };
 }
 
 describe('1차 아크', () => {
@@ -36,7 +36,7 @@ describe('1차 아크', () => {
     expect(issues.filter((i) => i.message.includes('전투'))).toEqual([]);
   });
 
-  it('무작위 200판 모두 챕터 8 준비 중까지 도착', () => {
+  it('무작위 200판 모두 챕터 8 (2차 아크) 까지 도착', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const { r, ended } = play(seed);
       expect(ended, `seed ${seed}`).toBe(true);
