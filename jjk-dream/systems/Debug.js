@@ -15,15 +15,17 @@ const Debug = {
       { label: '아이템 받기', desc: 'data/items.js · equipment.js 의 물건을 하나씩' },
       { label: '파티원 넣기/빼기', desc: '게스트를 넣거나 뺀다' },
       { label: '레벨 바꾸기', desc: '←→ 로 1씩, PageUp/Down 으로 10씩' },
+      { label: '경험치 주기', desc: '파티 전원에게 경험치. 레벨업·스킬 습득 알림까지 그대로 나옴' },
+      { label: '성장 곡선 보기', desc: 'data/actors/oc.js 의 growth 로 계산한 레벨별 능력치' },
       { label: '닫기', desc: '' },
     ];
     const w = UI.openList({ x: 16, y: 120, w: 300, items, title: '디버그',
       helpBox: { x: 16, y: 16, w: SCREEN_W - 32, h: 92 } });
-    let playId = null;
+    let playId = null, gainResults = null;
     try {
       while (true) {
         const i = await w.choose();
-        if (i < 0 || i === 7) break;
+        if (i < 0 || i === 9) break;
         if (i === 0) { playId = await this.pickScene(); if (playId) break; }
         if (i === 1) await this.flagEditor();
         if (i === 2) { if (await this.warpMenu()) break; }
@@ -31,12 +33,48 @@ const Debug = {
         if (i === 4) await this.giveItems();
         if (i === 5) await this.partyEdit();
         if (i === 6) await this.levelEdit();
+        if (i === 7) { const r = await this.expMenu(); if (r) { gainResults = r; break; } }
+        if (i === 8) await this.growthTable();
       }
     } finally {
       w.close();
       this.open = false;
     }
     if (playId) ScriptPlayer.play(playId);
+    if (gainResults) await Party.announce(gainResults);
+  },
+
+  async expMenu() {
+    const amounts = [50, 300, 1000, 5000, 30000];
+    const i = await UI.list({ x: 330, y: 120, w: 260, items: amounts.map(n => ({ label: `경험치 +${n}` })), title: '경험치' });
+    if (i < 0) return null;
+    return Party.giveExp(amounts[i]);
+  },
+
+  async growthTable() {
+    const keys = Object.keys(DATA.oc);
+    const i = await UI.list({ x: 330, y: 120, w: 300, items: keys.map(k => ({ label: DATA.oc[k].name, right: `시작 Lv ${DATA.oc[k].startLevel}` })), title: '누구의 성장 곡선?' });
+    if (i < 0) return;
+    const id = keys[i], S = DATA.texts.stats;
+    const cols = ['hp', 'mp', 'atk', 'mat', 'def', 'mdf', 'spd', 'luk'];
+    const levels = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
+    // 글자 폭이 제각각이라 칸마다 따로 글을 놓아 줄을 맞춘다
+    const p = UI.panel(16, 16, SCREEN_W - 32, SCREEN_H - 32, `${DATA.oc[id].name} — 레벨별 기본 능력치 (장비 제외)   · 아무 키나 누르면 닫힘`, { size: 18, alpha: 1 });
+    const heads = ['Lv'].concat(cols.map(k => S[k]), ['누적 경험치']);
+    const xs = [24]; for (let c = 1; c < heads.length; c++) xs.push(64 + (c - 1) * 74 + (c === heads.length - 1 ? 44 : 0));
+    const put = (c, y, str, color) => p.add(makeText(UI.scene, xs[c] + (c ? 60 : 20), y, String(str), { size: 15, color, origin: [1, 0] }));
+    heads.forEach((h, c) => put(c, 64, h, winStyle().nameColor));
+    const start = DATA.oc[id].startLevel;
+    levels.forEach((lv, r) => {
+      const st = Party.baseStats({ id, level: lv });
+      const y = 98 + r * 40;
+      const col = lv === start ? '#ffd27a' : undefined;
+      put(0, y, lv, col);
+      cols.forEach((k, c) => put(c + 1, y, st[k], col));
+      put(heads.length - 1, y, Party.expFor(lv).toLocaleString(), col);
+    });
+    await new WaitWin(p).wait();
+    p.destroy();
   },
 
   preview(lines) {

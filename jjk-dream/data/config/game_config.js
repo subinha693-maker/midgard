@@ -53,6 +53,15 @@ DATA.texts = {
 
   ocSelectTitle: "이번 꿈의 배역을 고른다",
   ocConfirm: "이 배역으로 꿈을 시작할까?",
+  ocCardTech: "술식",
+  ocCardStart: "시작",
+  ocSelectHelp: "←→ 배역 고르기   확인: 결정   취소: 타이틀로",
+  narrateSkip: "취소 키: 건너뛰기",
+
+  victory: "승리! 경험치 {exp}, {yen}{unit} 을(를) 얻었다.",
+  gotExp: "경험치 {n} 을(를) 얻었다.",
+  levelUp: "{name} — 레벨 {lv}!",
+  learnedSkill: "{name}: 새 스킬 「{skill}」 습득!",
 
   noSave: "기억해 둔 꿈이 없다.",
   emptySlot: "— 비어 있음 —",

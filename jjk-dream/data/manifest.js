@@ -12,9 +12,9 @@ var DATA_FILES = [
   "data/memories.js",
 
   // 캐릭터·스킬·아이템
-  "data/characters/oc.js",
-  "data/characters/guests.js",
-  "data/characters/speakers.js",
+  "data/actors/oc.js",
+  "data/actors/guests.js",
+  "data/actors/speakers.js",
   "data/sprites.js",
   "data/skills.js",
   "data/items.js",
@@ -30,6 +30,8 @@ var DATA_FILES = [
   "data/maps/test_corridor.js",
 
   // 대사·컷신 (장면 하나 = 파일 하나)
+  "data/script/prologue.js",
+  "data/script/oc_select.js",
   "data/script/dorm_bed.js",
   "data/script/test_opening.js",
   "data/script/test_calendar.js",

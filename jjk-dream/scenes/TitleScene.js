@@ -35,7 +35,7 @@ class TitleScene extends Phaser.Scene {
     const w = UI.openList({ x: 816 / 2 - 130, y: 330, w: 260, items, cancel: false });
     while (true) {
       const i = await w.choose();
-      if (i === 0) { w.close(); this.scene.start('OCSelect'); return; }
+      if (i === 0) { w.close(); this.scene.start('Prologue'); return; }
       if (i === 1) {
         const slot = await Menu.loadScreen();
         if (slot && Save.load(slot)) { w.close(); this.scene.start('Field'); return; }

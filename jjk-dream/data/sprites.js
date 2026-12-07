@@ -18,8 +18,8 @@ DATA.sprites = {
   hiro:      { file: "hiro",      note: "갈색 뻗친 머리 + 털 깃. 거친 생존형" },
 
   // ── 꿈의 주인 / 꿈꾸는 사람 ──
-  kanya:     { file: "kanya",     rows: [1, 1, 2, 3],
-               note: "보라 긴 머리 + 붉은 머리띠 (사용자 지정). 시트에 정면 줄이 없어 임시로 왼쪽 모습을 정면에 씀" },
+  kanya:     { file: "kanya",
+               note: "보라 긴 머리 + 붉은 머리띠 (사용자 지정). 정면 줄은 원본에서 옆으로 누워 있던 한 칸을 세워 세 칸에 복사함 (원본: assets/source/kanya_before_rotate.png)" },
   megumi:    { file: "megumi",    frame: 48, note: "검은 뻗친 머리 + 검은 옷 (사용자 지정, 48px 도트)" },
 
   // ── 원작 캐릭터 ──

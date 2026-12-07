@@ -1,5 +1,5 @@
-// 전투 화면 (1단계: 임시). 적 일러스트와 파티 상태를 보여 주고 결과만 고른다.
-// 행동게이지 전투는 2단계에서 이 파일을 채운다.
+// 전투 화면 (임시). 적 일러스트와 파티 상태를 보여 주고 결과만 고른다.
+// 행동게이지 전투는 다음 단계에서 이 파일을 채운다. 승리 보상(경험치·엔·드롭)은 ScriptPlayer.battleReward.
 class BattleScene extends Phaser.Scene {
   constructor() { super('Battle'); }
 
@@ -47,7 +47,7 @@ class BattleScene extends Phaser.Scene {
 
   async run(t, opt, done) {
     await new Promise(r => this.time.delayedCall(350, r));
-    UI.toast(`${t ? t.name : ''} — 전투 시스템은 2단계에서 만듭니다`, 2600);
+    UI.toast(`${t ? t.name : ''} — 행동게이지 전투는 다음 단계에서 만듭니다`, 2600);
     const items = [{ label: '승리로 끝내기' }, { label: '패배로 끝내기' },
       { label: '도주', enabled: !t || t.canEscape !== false }];
     const i = await UI.list({ x: 16, y: 120, w: 240, items, title: '임시 전투', cancel: false });

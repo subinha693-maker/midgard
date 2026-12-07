@@ -15,9 +15,8 @@ const Game = {
       yen: cfg.startYen || 0,
       playtime: 0,
     };
-    // 시작 장비는 소지품이 아니라 바로 장착
     const oc = DATA.oc[ocKey];
-    Flags.set('선택OC', oc.id);
+    Flags.set('선택OC', oc.id);   // 1 사츠키, 2 요루, 3 사키, 4 히로 (data/actors/oc.js 의 id)
   },
 
   // 지금 고른 OC 정보
@@ -56,7 +55,7 @@ const Party = {
 
   makeMember(id) {
     const d = this.def(id);
-    if (!d) { Loader.warn(`캐릭터 "${id}" 가 data/characters 에 없습니다`); return null; }
+    if (!d) { Loader.warn(`캐릭터 "${id}" 가 data/actors 에 없습니다`); return null; }
     const level = d.level || d.startLevel || 1;
     const m = { id, level, exp: this.expFor(level), focus: 0,
                 equip: Object.assign({ weapon: null, armor: null, accessory: null }, d.startEquip || {}) };
@@ -112,6 +111,56 @@ const Party = {
     if (i <= 0) return false;  // 0번(고른 OC)은 빠지지 않음
     Game.state.party.splice(i, 1);
     return true;
+  },
+
+  // ── 경험치 · 레벨업 ──
+  // 경험치를 더하고 무엇이 바뀌었는지 돌려준다. 게스트(고정 능력치)는 null
+  gainExp(m, n) {
+    if (!m || !this.isOC(m.id) || !(n > 0)) return null;
+    const max = DATA.config.maxLevel;
+    const from = m.level;
+    const before = this.baseStats(m);
+    m.exp += Math.floor(n);
+    while (m.level < max && m.exp >= this.expFor(m.level + 1)) m.level++;
+    if (m.level >= max) m.exp = Math.min(m.exp, this.expFor(max));
+    if (m.level === from) return { member: m, gained: n, from, to: from, skills: [], diff: {} };
+    const after = this.baseStats(m);
+    const diff = {};
+    for (const k in after) diff[k] = after[k] - (before[k] || 0);
+    // 최대치가 오른 만큼 지금 체력·주력도 채워 준다
+    m.hp += Math.max(0, diff.hp || 0); m.mp += Math.max(0, diff.mp || 0);
+    const st = this.stats(m); m.hp = Math.min(m.hp, st.hp); m.mp = Math.min(m.mp, st.mp);
+    const d = this.def(m.id);
+    const skills = (d.learn || []).filter(([lv]) => lv > from && lv <= m.level).map(([, id]) => id);
+    return { member: m, gained: n, from, to: m.level, skills, diff };
+  },
+
+  // who: "all"(기본) | "주인공" | 캐릭터 id → 결과 목록
+  giveExp(n, who = 'all') {
+    if (!Game.state) return [];
+    let list = Game.state.party;
+    if (who === '주인공' || who === 'leader') list = [list[0]];
+    else if (who !== 'all') list = list.filter(m => m.id === who);
+    return list.map(m => this.gainExp(m, n)).filter(Boolean);
+  },
+
+  // 레벨업 알림 (대화창). 결과 목록을 받아 차례로 보여 준다
+  async announce(results, opt = {}) {
+    const T = DATA.texts, S = T.stats;
+    for (const r of results) {
+      if (r.to === r.from) continue;
+      const name = this.name(r.member.id);
+      const diffs = ['hp', 'mp', 'atk', 'mat', 'def', 'mdf', 'spd', 'luk']
+        .filter(k => r.diff[k]).map(k => `${S[k]} +${r.diff[k]}`);
+      let text = fillText(T.levelUp, { name, lv: r.to });
+      if (diffs.length) text += '\n' + diffs.slice(0, 4).join('   ') + (diffs.length > 4 ? '\n' + diffs.slice(4).join('   ') : '');
+      await UI.say({ text });
+      for (const id of r.skills) {
+        const sk = DATA.skills[id];
+        await UI.say({ text: fillText(T.learnedSkill, { name, skill: sk ? sk.name : id }) });
+      }
+    }
+    if (!opt.keepOpen) UI.msg.hide();
   },
 
   healAll() {

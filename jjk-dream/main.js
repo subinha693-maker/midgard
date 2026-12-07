@@ -17,6 +17,6 @@ function startGame() {
     loader: { imageLoadType: 'HTMLImageElement' },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { keyboard: { capture: [32, 37, 38, 39, 40, 9] } },
-    scene: [BootScene, TitleScene, OCSelectScene, FieldScene, BattleScene, UIScene],
+    scene: [BootScene, TitleScene, PrologueScene, OCSelectScene, FieldScene, BattleScene, UIScene],
   });
 }

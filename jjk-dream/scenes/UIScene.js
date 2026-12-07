@@ -101,6 +101,46 @@ const UI = {
     return Promise.resolve(p && null);
   },
 
+  // ── 프레임 수만큼 기다리기 (60 = 1초) ──
+  wait(frames) { return new Promise(r => this.scene.time.delayedCall(frames * 1000 / 60, r)); },
+
+  // ── 검은 화면 내레이션: 가운데 글이 천천히 떠오르고, 확인 키로 넘김 ──
+  // 결과: 'ok' | 'skip'(취소 키)
+  narrate(text, opt = {}) {
+    const s = this.scene;
+    // 검은 막은 내레이션이 이어지는 동안 그대로 두고, endNarration() 에서 걷는다
+    if (!this.curtain || !this.curtain.active)
+      this.curtain = s.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x000000, 1).setOrigin(0).setDepth(190);
+    const t = makeText(s, SCREEN_W / 2, SCREEN_H / 2, text, { align: 'center', wrap: SCREEN_W - 120,
+      size: opt.size || 24, lineSpacing: 14, stroke: 0, color: opt.color || '#e8dcef', origin: [0.5, 0.5] }).setDepth(251).setAlpha(0);
+    const hint = makeText(s, SCREEN_W - 20, SCREEN_H - 34, opt.hint || '', { size: 14, color: '#6d5d78', origin: [1, 0], stroke: 0 }).setDepth(251);
+    const fadeIn = opt.fade ?? 700;
+    let ready = false;
+    s.tweens.add({ targets: t, alpha: 1, duration: fadeIn, onComplete: () => { ready = true; } });
+    return new Promise(resolve => {
+      const node = {
+        handleKey: (k) => {
+          if (k === 'cancel' && opt.skippable) return finish('skip');
+          if (k !== 'ok') return;
+          if (!ready) { s.tweens.killTweensOf(t); t.setAlpha(1); ready = true; return; }
+          finish('ok');
+        },
+      };
+      const finish = (res) => {
+        this.pop(node);
+        s.tweens.add({ targets: t, alpha: 0, duration: 300, onComplete: () => { t.destroy(); hint.destroy(); resolve(res); } });
+      };
+      this.push(node);
+    });
+  },
+
+  endNarration(ms = 400) {
+    const c = this.curtain; this.curtain = null;
+    if (!c || !c.active) return Promise.resolve();
+    if (!ms) { c.destroy(); return Promise.resolve(); }
+    return new Promise(r => this.scene.tweens.add({ targets: c, alpha: 0, duration: ms, onComplete: () => { c.destroy(); r(); } }));
+  },
+
   // ── 잠깐 떴다 사라지는 알림 ──
   toast(text, ms = 2200) {
     const s = this.scene;

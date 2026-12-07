@@ -7,6 +7,9 @@ const ScriptPlayer = {
 
   has(id) { return Array.isArray(DATA.script[id]); },
 
+  // 맵 화면에서 재생 중인지 (프롤로그·OC 선택처럼 맵 밖에서도 대사·내레이션은 쓸 수 있음)
+  onField() { return !!(window.Field && Field.scene && Field.scene.isActive()); },
+
   async play(id, ctx = {}) {
     if (!this.has(id)) { Loader.warn(`장면 "${id}" 가 없습니다 (data/script, data/manifest.js 확인)`); return; }
     if (this.running) { Loader.warn(`장면 "${id}": 다른 장면이 재생 중이라 건너뜀`); return; }
@@ -20,6 +23,7 @@ const ScriptPlayer = {
       Loader.warn(`장면 "${id}" 실행 중 오류: ${e.message}`);
     } finally {
       UI.msg.hide();
+      UI.endNarration();
       this.running = false;
       this.current = null;
       if (window.Field && Field.scene && Field.scene.isActive()) Field.refreshEvents();
@@ -39,11 +43,30 @@ const ScriptPlayer = {
       // 한 줄 조건 { ..., if: "조건" }
       if (L.if !== undefined && !Cond.test(L.if)) continue;
       // 그림이 바뀌는 동작이면 대화창을 닫는다 (대사·선택지·값 바꾸기는 그대로)
-      const keepMsg = ['say', 'text', 'choice', 'set', 'add', 'item', 'yen', 'join', 'leave']
+      const keepMsg = ['say', 'text', 'choice', 'set', 'add', 'item', 'yen', 'join', 'leave', 'exp', 'oc']
         .some(k => k in L);
       if (!keepMsg) UI.msg.hide();
+      // 검은 화면 내레이션 뒤에 그림이 바뀌는 동작이 오면 막을 걷는다 (대사·선택지·값 바꾸기·대기는 검은 화면 위에서 그대로)
+      if (!['narrate', 'say', 'text', 'choice', 'set', 'add', 'wait', 'oc'].some(k => k in L) && UI.curtain) await UI.endNarration();
       await this.command(L, run);
     }
+  },
+
+  // 전투 승리 보상: 무리(troops)에 exp·yen 이 있으면 그 값, 없으면 적들(enemies)의 합
+  async battleReward(battle) {
+    const T = DATA.texts;
+    const troop = typeof battle === 'string' ? DATA.troops[battle] : null;
+    const ids = troop ? troop.enemies : (Array.isArray(battle) ? battle : []);
+    const foes = ids.map(id => DATA.enemies[id]).filter(Boolean);
+    const exp = troop && troop.exp !== undefined ? troop.exp : foes.reduce((a, e) => a + (e.exp || 0), 0);
+    const yen = troop && troop.yen !== undefined ? troop.yen : foes.reduce((a, e) => a + (e.yen || 0), 0);
+    const drops = [];
+    for (const e of foes) for (const d of (e.drops || [])) if (Math.random() < (d.chance ?? 1)) drops.push(d.item);
+    const lines = [fillText(T.victory, { exp, yen, unit: T.currency })];
+    if (yen) Inv.addYen(yen);
+    for (const id of drops) { Inv.add(id, 1); lines.push(fillText(T.gotItem, { name: Inv.name(id), n: 1 })); }
+    await UI.say({ text: lines.join('\n') });
+    await Party.announce(Party.giveExp(exp));
   },
 
   async command(L, run) {
@@ -119,6 +142,7 @@ const ScriptPlayer = {
     if ('battle' in L) {
       const result = await Field.runBattle(L.battle, L);
       Flags.set(DATA.config.battleResultVar, result);
+      if (result === 1 && L.reward !== false) await this.battleReward(L.battle);
       if (result === 2 && L.lose !== 'continue') {
         run.stop = true;
         await Field.defeat();
@@ -152,13 +176,46 @@ const ScriptPlayer = {
       return;
     }
 
+    // ── 검은 화면 내레이션 { narrate: "글" }  취소 키를 누르면 이어진 내레이션을 건너뜀
+    if ('narrate' in L) {
+      if (run.skipNarration) return;
+      const r = await UI.narrate(fillText(L.narrate), { skippable: L.skip !== false, hint: DATA.texts.narrateSkip, size: L.size });
+      if (r === 'skip') run.skipNarration = true;
+      return;
+    }
+
+    // ── 경험치 { exp: 100, who: "all" | "주인공" | 캐릭터id }  레벨이 오르면 알림
+    if ('exp' in L) {
+      const res = Party.giveExp(L.exp, L.who || 'all');
+      if (L.quiet) return;
+      if (res.length) UI.toast(fillText(DATA.texts.gotExp, { n: L.exp }));
+      await Party.announce(res);
+      return;
+    }
+
+    // ── OC별로 나누기 { oc: { 사츠키: [...], 요루: [...], 기본: [...] } }
+    //    열쇠는 번호(1~4), 영문 id(satsuki), 이름(카게 사츠키), 이름 끝 두 글자(사츠키) 모두 됨
+    if ('oc' in L) {
+      const key = Game.state && Game.state.oc;
+      const oc = key && DATA.oc[key];
+      let branch = null;
+      if (oc) {
+        const names = [String(oc.id), key, oc.name, oc.name.split(' ').pop()];
+        for (const k in L.oc) if (names.includes(k)) { branch = L.oc[k]; break; }
+      }
+      if (!branch) branch = L.oc['기본'] || L.oc.default || null;
+      if (branch) await this.exec(branch, run);
+      return;
+    }
+
     // ── 대기 { wait: 프레임 } (60 = 1초)
-    if ('wait' in L) { await Field.wait(L.wait); return; }
+    if ('wait' in L) { await (this.onField() ? Field.wait(L.wait) : UI.wait(L.wait)); return; }
 
     // ── 화면 페이드 { fade: "out" | "in", time: 프레임, color: "black" | "white" }
-    if ('fade' in L) { await Field.fade(L.fade, L.time ?? 30, L.color); return; }
+    if ('fade' in L) { if (this.onField()) await Field.fade(L.fade, L.time ?? 30, L.color); return; }
 
     // ── 화면 흔들림 { shake: 세기, time: 프레임 }
+    if ('shake' in L && !this.onField()) { UI.scene.cameras.main.shake((L.time ?? 20) * 16, (L.shake || 5) * 0.002); return; }
     if ('shake' in L) { await Field.shake(L.shake, L.time ?? 20, L.wait !== false); return; }
 
     // ── 다른 장면으로 넘어가기 { jump: "장면ID" }
