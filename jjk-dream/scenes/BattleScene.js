@@ -1,6 +1,6 @@
-// 전투 화면 (사이드뷰 행동게이지).
+// 전투 화면 (행동게이지). 프론트뷰/사이드뷰는 data/config/battle_config.js 의 view.
 // 계산은 systems/BattleCore.js 의 Battle 이 하고, 이 장면은 그 기록(log)을 보여 주고 명령을 받는다.
-// 화면 배치: 왼쪽 적 일러스트 · 오른쪽 아군 도트 · 위 행동 순서 · 아래 왼쪽 명령 창 · 아래 오른쪽 파티 상태
+// 화면 배치: 가운데 적 일러스트(사이드뷰면 왼쪽 적 · 오른쪽 아군 도트) · 위 행동 순서 · 아래 왼쪽 명령 창 · 아래 오른쪽 파티 상태
 class BattleScene extends Phaser.Scene {
   constructor() { super('Battle'); }
 
@@ -42,8 +42,8 @@ class BattleScene extends Phaser.Scene {
 
   enemySlots(n) {
     if (!this.side) {
-      const gap = Math.min(220, 600 / Math.max(1, n));
-      return Array.from({ length: n }, (_, i) => [SCREEN_W / 2 + (i - (n - 1) / 2) * gap, 420]);
+      const gap = Math.min(250, 690 / Math.max(1, n));
+      return Array.from({ length: n }, (_, i) => [SCREEN_W / 2 + (i - (n - 1) / 2) * gap, 395]);
     }
     const sets = {
       1: [[230, 405]], 2: [[150, 365], [320, 405]], 3: [[120, 325], [305, 350], [205, 405]],
@@ -59,7 +59,8 @@ class BattleScene extends Phaser.Scene {
       const o = this.objs[b.index + 'e'] = {};
       if (this.textures.exists('battler_' + b.id)) {
         o.img = this.add.image(x, y, 'battler_' + b.id).setOrigin(0.5, 1);
-        const maxH = list.length > 2 ? 190 : 250, maxW = list.length > 2 ? 170 : 240;
+        const maxH = this.side ? (list.length > 2 ? 190 : 250) : (list.length > 2 ? 260 : 320);
+        const maxW = this.side ? (list.length > 2 ? 170 : 240) : Math.min(380, 640 / list.length);
         const fit = Math.min(maxW / o.img.width, maxH / o.img.height);
         o.img.setScale(Math.min(b.def.scale || 1, fit));
       } else {
@@ -104,7 +105,7 @@ class BattleScene extends Phaser.Scene {
   // 화면에서 그 캐릭터의 가운데 (이펙트·숫자 띄울 곳)
   center(b) {
     const o = this.obj(b);
-    if (b.isAlly && !this.side) return { x: 300, y: this.rowY(b.index) + 10 };
+    if (b.isAlly && !this.side) return { x: 380, y: this.rowY(b.index) + 10 };
     const h = o.img.displayHeight || 60;
     return { x: o.img.x, y: o.img.y - h / 2 };
   }
@@ -457,7 +458,7 @@ class BattleScene extends Phaser.Scene {
     if (a.flash) { const c = Phaser.Display.Color.HexStringToColor(a.flash); this.cameras.main.flash(150, c.r, c.g, c.b); }
     const blend = a.blend === 'add' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL;
     const many = targets && targets.length > 2;
-    const points = many ? [{ x: targets[0].isAlly ? 690 : (this.side ? 230 : SCREEN_W / 2), y: 330 }] : (targets || []).map(t => this.center(t));
+    const points = many ? [targets[0].isAlly ? (this.side ? { x: 690, y: 330 } : { x: 520, y: 520 }) : { x: this.side ? 230 : SCREEN_W / 2, y: 300 }] : (targets || []).map(t => this.center(t));
     return new Promise(resolve => {
       let left = points.length;
       if (!left) { resolve(); return; }
