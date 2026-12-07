@@ -22,12 +22,18 @@
     #touchpad > * { pointer-events: auto; touch-action: none; }
     .tp-dpad { position: relative; width: 156px; height: 156px; border-radius: 50%;
                background: rgba(60, 30, 60, .55); border: 2px solid rgba(232, 120, 180, .55); }
-    .tp-arrow { position: absolute; color: rgba(255, 220, 240, .8); font-size: 22px; line-height: 1; pointer-events: none; }
-    .tp-arrow.u { top: 12px; left: 50%; transform: translateX(-50%); }
-    .tp-arrow.d { bottom: 12px; left: 50%; transform: translateX(-50%); }
-    .tp-arrow.l { left: 12px; top: 50%; transform: translateY(-50%); }
-    .tp-arrow.r { right: 12px; top: 50%; transform: translateY(-50%); }
-    .tp-dpad[data-dir=up] .u, .tp-dpad[data-dir=down] .d, .tp-dpad[data-dir=left] .l, .tp-dpad[data-dir=right] .r { color: #fff; text-shadow: 0 0 8px #ff8ac8; }
+    .tp-dpad { background: radial-gradient(circle, rgba(90, 40, 80, .45) 0%, rgba(40, 20, 45, .65) 70%); }
+    .tp-arrow { position: absolute; width: 0; height: 0; border: 7px solid transparent; pointer-events: none; opacity: .55; }
+    .tp-arrow.u { top: 9px;    left: 50%; margin-left: -7px; border-bottom-color: #ffd6ec; }
+    .tp-arrow.d { bottom: 9px; left: 50%; margin-left: -7px; border-top-color: #ffd6ec; }
+    .tp-arrow.l { left: 9px;   top: 50%;  margin-top: -7px;  border-right-color: #ffd6ec; }
+    .tp-arrow.r { right: 9px;  top: 50%;  margin-top: -7px;  border-left-color: #ffd6ec; }
+    .tp-dpad[data-dir=up] .u, .tp-dpad[data-dir=down] .d, .tp-dpad[data-dir=left] .l, .tp-dpad[data-dir=right] .r { opacity: 1; filter: drop-shadow(0 0 4px #ff8ac8); }
+    .tp-knob { position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; border-radius: 50%; pointer-events: none;
+               transform: translate(-50%, -50%); transition: transform .12s ease-out;
+               background: radial-gradient(circle at 38% 32%, #ffc6e2, #d0558f 60%, #7a2a58);
+               border: 2px solid rgba(255, 220, 240, .8); box-shadow: 0 3px 10px rgba(0, 0, 0, .5); }
+    .tp-dpad.held .tp-knob { transition: none; }
     .tp-btns { position: relative; width: 190px; height: 170px; }
     .tp-b { position: absolute; border-radius: 50%; border: 2px solid rgba(232, 120, 180, .7); color: #fff;
             background: rgba(90, 30, 70, .6); font: 600 16px sans-serif; display: flex; flex-direction: column;
