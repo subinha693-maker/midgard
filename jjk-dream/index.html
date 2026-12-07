@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>꿈의 상영</title>
   <style>
     html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -12,6 +12,45 @@
               white-space: pre-wrap; display: none; }
     #errors b { color: #ffd2e6; }
     #errors button { float: right; }
+
+    /* 핸드폰 화면 버튼 (systems/TouchPad.js) */
+    body.touch { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    #touchpad { position: fixed; left: 0; right: 0; bottom: 0; height: 210px; z-index: 5; pointer-events: none;
+                display: flex; align-items: center; justify-content: space-between;
+                padding: 0 max(18px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(18px, env(safe-area-inset-left));
+                box-sizing: border-box; font-family: sans-serif; }
+    #touchpad > * { pointer-events: auto; touch-action: none; }
+    .tp-dpad { position: relative; width: 156px; height: 156px; border-radius: 50%;
+               background: rgba(60, 30, 60, .55); border: 2px solid rgba(232, 120, 180, .55); }
+    .tp-arrow { position: absolute; color: rgba(255, 220, 240, .8); font-size: 22px; line-height: 1; pointer-events: none; }
+    .tp-arrow.u { top: 12px; left: 50%; transform: translateX(-50%); }
+    .tp-arrow.d { bottom: 12px; left: 50%; transform: translateX(-50%); }
+    .tp-arrow.l { left: 12px; top: 50%; transform: translateY(-50%); }
+    .tp-arrow.r { right: 12px; top: 50%; transform: translateY(-50%); }
+    .tp-dpad[data-dir=up] .u, .tp-dpad[data-dir=down] .d, .tp-dpad[data-dir=left] .l, .tp-dpad[data-dir=right] .r { color: #fff; text-shadow: 0 0 8px #ff8ac8; }
+    .tp-btns { position: relative; width: 190px; height: 170px; }
+    .tp-b { position: absolute; border-radius: 50%; border: 2px solid rgba(232, 120, 180, .7); color: #fff;
+            background: rgba(90, 30, 70, .6); font: 600 16px sans-serif; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; padding: 0; -webkit-tap-highlight-color: transparent; }
+    .tp-b small { font-size: 11px; font-weight: 400; opacity: .75; }
+    .tp-b.down, .tp-b.on { background: rgba(232, 90, 160, .85); }
+    .tp-ok { width: 82px; height: 82px; right: 0; top: 30px; }
+    .tp-cancel { width: 66px; height: 66px; right: 96px; top: 84px; }
+    .tp-dash { width: 56px; height: 56px; right: 100px; top: 8px; font-size: 13px; }
+    /* 세로 화면: 게임은 위, 버튼은 아래 */
+    @media (orientation: portrait) {
+      body.touch #game { height: calc(100% - 210px); align-items: flex-end; }
+    }
+    /* 가로 화면: 게임 양옆에 버튼을 반투명하게 */
+    @media (orientation: landscape) {
+      #touchpad { height: 100%; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+      body.touch #game { width: calc(100% - 344px); margin: 0 auto; }
+      .tp-dpad { width: 140px; height: 140px; }
+      .tp-btns { width: 150px; height: 190px; }
+      .tp-ok { right: 0; top: 54px; }
+      .tp-cancel { right: 70px; top: 124px; }
+      .tp-dash { right: 76px; top: 0; }
+    }
   </style>
 </head>
 <body>
@@ -35,6 +74,7 @@
   <script src="systems/Town.js"></script>
   <script src="systems/Menu.js"></script>
   <script src="systems/Debug.js"></script>
+  <script src="systems/TouchPad.js"></script>
 
   <!-- 장면 (코드) -->
   <script src="scenes/BootScene.js"></script>
@@ -48,6 +88,6 @@
 
   <!-- 데이터 목록 → 데이터를 다 읽은 뒤 게임 시작 -->
   <script src="data/manifest.js"></script>
-  <script>Loader.loadData(DATA_FILES).then(startGame);</script>
+  <script>TouchPad.init(); Loader.loadData(DATA_FILES).then(startGame);</script>
 </body>
 </html>
