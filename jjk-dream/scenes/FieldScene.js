@@ -34,7 +34,7 @@ class FieldScene extends Phaser.Scene {
     if (!map) { Loader.warn(`맵 "${id}" 가 없습니다 (data/maps, manifest 확인)`); id = DATA.config.startMap; map = DATA.maps[id]; }
     this.mapObjs.forEach(o => o.destroy());
     this.mapObjs = [];
-    (this.evList || []).forEach(ev => ev.actor && ev.actor.destroy());
+    (this.evList || []).forEach(ev => { if (ev.actor) ev.actor.destroy(); if (ev.mark) ev.mark.destroy(); });
     this.map = map;
     this.mapId = id;
     Game.state.mapId = id;
@@ -118,6 +118,77 @@ class FieldScene extends Phaser.Scene {
     cam.setBounds(bx, by, Math.max(bw, SCREEN_W), Math.max(bh, SCREEN_H));
     this.placePlayer(Game.state.x, Game.state.y, Game.state.dir);
     if (this.player.sprite) cam.startFollow(this.player.sprite, true, 1, 1, 0, TILE / 2);
+
+    // 임무 중 장막이 내려와 있으면 거점 밖 맵을 어둡게
+    const ms = Game.state.mission;
+    this.setVeil(!!(ms && ms.veil && !map.base));
+    // 무작위 전투 걸음 수
+    this.resetEncounter();
+  }
+
+  // ───────────── 장막 ─────────────
+  veilColor() { return hexColor((DATA.config.veil && DATA.config.veil.color) || '#14081f'); }
+  veilAlpha() { return (DATA.config.veil && DATA.config.veil.alpha) ?? 0.38; }
+
+  setVeil(on) {
+    if (this.veil) { this.veil.destroy(); this.veil = null; }
+    if (!on) return;
+    this.veil = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, this.veilColor(), this.veilAlpha())
+      .setOrigin(0).setScrollFactor(0).setDepth(950000);
+  }
+
+  // 장막이 내려온다: 위에서부터 검은 막이 차오르고 영창 글귀
+  async veilDown(chant) {
+    this.transferring = true;
+    if (this.veil) this.veil.destroy();
+    const v = this.veil = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, this.veilColor(), 0.85)
+      .setOrigin(0).setScrollFactor(0).setDepth(950000).setScale(1, 0);
+    const t = chant ? makeText(this, SCREEN_W / 2, SCREEN_H / 2, chant, { align: 'center', size: 22, wrap: SCREEN_W - 100,
+      color: '#e9d8ff', origin: [0.5, 0.5] }).setScrollFactor(0).setDepth(950001).setAlpha(0) : null;
+    await new Promise(r => this.tweens.add({ targets: v, scaleY: 1, duration: 1100, ease: 'Sine.easeIn', onComplete: r }));
+    if (t) {
+      await new Promise(r => this.tweens.add({ targets: t, alpha: 1, duration: 500, onComplete: r }));
+      await this.wait(110);
+      await new Promise(r => this.tweens.add({ targets: t, alpha: 0, duration: 500, onComplete: r }));
+      t.destroy();
+    }
+    await new Promise(r => this.tweens.add({ targets: v, fillAlpha: this.veilAlpha(), duration: 700, onComplete: r }));
+    this.transferring = false;
+  }
+
+  // 장막이 걷힌다
+  async veilUp() {
+    const v = this.veil;
+    if (!v) return;
+    this.veil = null;
+    this.transferring = true;
+    this.cameras.main.flash(300, 255, 255, 255);
+    await new Promise(r => this.tweens.add({ targets: v, scaleY: 0, duration: 900, ease: 'Sine.easeOut', onComplete: r }));
+    v.destroy();
+    this.transferring = false;
+  }
+
+  // ───────────── 무작위 전투 (맵의 encounter) ─────────────
+  // encounter: { troops: ["g4_wasps", ...], steps: [최소, 최대], if: "조건" }
+  resetEncounter() {
+    const e = this.map && this.map.encounter;
+    this.encSteps = e ? Phaser.Math.Between(...(e.steps || [15, 30])) : Infinity;
+  }
+
+  async checkEncounter() {
+    const e = this.map.encounter;
+    if (!e || !Cond.test(e.if) || !e.troops || !e.troops.length) return false;
+    if (--this.encSteps > 0) return false;
+    this.resetEncounter();
+    const troop = Phaser.Utils.Array.GetRandom(e.troops);
+    this.transferring = true;
+    this.cameras.main.flash(250, 120, 60, 200);
+    await this.wait(18);
+    const result = await this.runBattle(troop, { encounter: true });
+    this.transferring = false;
+    Flags.set(DATA.config.battleResultVar, result);
+    if (result === 2 && !(DATA.troops[troop] && DATA.troops[troop].mode === 'lose')) await this.defeat();
+    return true;
   }
 
   // "시트:열,행" 타일 하나를 그림에 찍기. 원본 크기가 48이 아니면 48로 키움 (32 → 1.5배)
@@ -209,7 +280,25 @@ class FieldScene extends Phaser.Scene {
         ev.x = ev.actor.x; ev.y = ev.actor.y;
         ev.actor.destroy(); ev.actor = null;
       }
+      // mark: 바닥에 일렁이는 표시 ("curse" 주령의 기척, "goal" 목표, "sign" 조사할 것)
+      if (vis && ev.def.mark && !ev.mark) ev.mark = this.makeMark(ev);
+      else if (!vis && ev.mark) { ev.mark.destroy(); ev.mark = null; }
     }
+  }
+
+  makeMark(ev) {
+    const colors = { curse: 0x9b4dff, goal: 0xff4d6a, sign: 0xffe27a };
+    const c = colors[ev.def.mark] || hexColor(String(ev.def.mark).startsWith('#') ? ev.def.mark : '#9b4dff');
+    const w = (ev.def.w || 1) * TILE, h = (ev.def.h || 1) * TILE;
+    const cx = ev.x * TILE + w / 2, cy = ev.y * TILE + h / 2;
+    const g = this.add.container(cx, cy).setDepth(cy + TILE / 2 - 2);
+    const glow = this.add.ellipse(0, 10, w * 1.1, h * 0.55, c, 0.4);
+    const core = this.add.ellipse(0, 10, w * 0.55, h * 0.28, c, 0.8);
+    const wisp = this.add.ellipse(0, -6, w * 0.26, h * 0.6, c, 0.5);
+    g.add([glow, core, wisp]);
+    this.tweens.add({ targets: glow, scaleX: 1.25, scaleY: 1.25, alpha: 0.12, yoyo: true, repeat: -1, duration: 900 });
+    this.tweens.add({ targets: wisp, y: -22, alpha: 0, repeat: -1, duration: 1300 });
+    return g;
   }
 
   // ───────────── 충돌 ─────────────
@@ -310,7 +399,8 @@ class FieldScene extends Phaser.Scene {
       return;
     }
     const ev = this.eventsAt(p.x, p.y).find(e => e.def.trigger === 'touch');
-    if (ev) this.runEvent(ev);
+    if (ev) { this.runEvent(ev); return; }
+    if (this.map.encounter) this.checkEncounter();
   }
 
   checkAction() {
@@ -476,6 +566,8 @@ class FieldScene extends Phaser.Scene {
       // 저장한 적이 없으면 시작 지점으로
       const cfg = DATA.config;
       Party.healAll();
+      Game.state.mission = null;
+      Flags.set('진행임무', ''); Flags.set('임무중', false);
       Object.assign(Game.state, { x: cfg.startPos[0], y: cfg.startPos[1], dir: cfg.startDir });
       this.loadMap(cfg.startMap);
       await this.fade('in', 40, 'white');

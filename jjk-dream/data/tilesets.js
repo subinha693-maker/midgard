@@ -70,4 +70,25 @@ DATA.tilesets = {
     "~": { name: "물웅덩이",     tile: [".", "vxA2i:6,3"], solid: true },
     "g": { name: "풀",           tile: [".", "vxA2i:6,2"] },
   },
+
+  // 도쿄 고전 바깥 (VX Ace 들판 + 벽 타일로 지은 건물)
+  kogen_out: {
+    " ": { name: "바깥(어둠)", color: "#000000", solid: true },
+    // 땅
+    ".": { name: "풀밭",       tile: "vxA2f:0,0" },
+    ",": { name: "옅은 풀밭",  tile: "vxA2f:2,0" },
+    "_": { name: "흙 운동장",  tile: "vxA2f:2,1" },
+    "=": { name: "돌길",       tile: [".", "vxA2f:5,2"] },
+    "t": { name: "나무 덤불",  tile: [".", "vxA2f:4,0"], solid: true },
+    // 숲 벽: f = 우거진 숲(위에서 본 모습), F = 숲 가장자리 나무줄기 (f 아래 한 줄)
+    "f": { name: "숲",         tile: "vxA4:5,4", solid: true },
+    "F": { name: "숲 줄기",    tile: "vxA4:5,5", solid: true },
+    // 건물: 대문자 = 지붕(윗면), 짝이 되는 글자 = 벽(옆면)
+    "R": { name: "본관 지붕",  tile: "vxA4:0,0", solid: true },
+    "H": { name: "본관 벽",    tile: "vxA4:2,3", solid: true },
+    "Q": { name: "기숙사 지붕", tile: "vxA4:3,0", solid: true },
+    "q": { name: "기숙사 벽",  tile: "vxA4:0,3", solid: true },
+    "K": { name: "수련장 지붕", tile: "vxA4:1,0", solid: true },
+    "J": { name: "수련장 벽(나무)", tile: "vxA5a:5,1", solid: true },
+  },
 };

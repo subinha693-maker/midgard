@@ -24,4 +24,12 @@ DATA.troops = {
   // 이벤트 전투 옵션 예시
   test_lose:    { name: "지는 전투 시험", enemies: ["cerberus"], mode: "lose", turns: 3, canEscape: false },
   test_survive: { name: "버티기 보스 시험", enemies: ["chimera"], mode: "survive", turns: 5, hpPct: 50, canEscape: false },
+
+  // ── 임무용 (data/missions.js · 임무 맵의 encounter) ──
+  m01_boss:  { name: "종을 치는 주령", enemies: ["jellyfish", "serpent", "jellyfish"], mode: "normal", canEscape: false,
+               bg: ["#1c1030", "#3a2440"] },
+  m02_boss:  { name: "종점의 주령", enemies: ["fishman", "cockatrice"], mode: "normal", canEscape: false },
+  park_g4:   { name: "공원의 잔챙이", enemies: ["wasp", "bat_demon"], mode: "normal" },
+  park_bench:{ name: "벤치에 들러붙은 주령", enemies: ["jellyfish", "jellyfish"], mode: "normal" },
+  park_g3:   { name: "공원 깊은 곳의 주령", enemies: ["serpent", "bat_demon", "serpent"], mode: "normal", canEscape: false },
 };

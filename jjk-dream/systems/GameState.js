@@ -67,13 +67,15 @@ const Party = {
   // 장비 빼고 기본 능력치
   baseStats(m) {
     const d = this.def(m.id);
-    if (d.stats) return Object.assign({}, d.stats);
     const out = {};
-    const t = (Math.min(m.level, DATA.config.maxLevel) - 1) / (DATA.config.maxLevel - 1);
-    for (const k in d.growth) {
+    if (d.stats) Object.assign(out, d.stats);
+    const t = d.stats ? 0 : (Math.min(m.level, DATA.config.maxLevel) - 1) / (DATA.config.maxLevel - 1);
+    for (const k in (d.stats ? {} : d.growth)) {
       const [a, b, curve] = d.growth[k];
       out[k] = Math.round(a + (b - a) * Math.pow(t, curve || 1));
     }
+    // 수련으로 영구히 오른 만큼
+    for (const k in m.bonus || {}) out[k] = (out[k] || 0) + m.bonus[k];
     return out;
   },
 

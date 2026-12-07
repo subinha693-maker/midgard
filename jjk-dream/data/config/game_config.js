@@ -6,10 +6,17 @@ DATA.config = {
   title: "꿈의 상영",
   subtitle: "유메노 칸야의 극장",
 
-  // 새 게임 시작 위치
-  startMap: "test_room",
-  startPos: [6, 5],
+  // 새 게임 시작 위치 (기숙사 내 방)
+  startMap: "kogen_dorm",
+  startPos: [4, 4],
   startDir: "down",
+
+  // 임무가 끝나면(완료·포기) 돌아오는 곳 (임무마다 returnTo 로 바꿀 수 있음)
+  missionReturn: { map: "kogen_grounds", pos: [12, 8], dir: "down" },
+  missionTakesDay: true,   // 임무에서 돌아오면 하루가 지남
+  // 장막 (임무 맵을 덮는 색)
+  veil: { color: "#14081f", alpha: 0.38 },
+  sellRate: 0.5,           // 상점에 팔 때 = 정가 × 이 값
   startYen: 500,
   startItems: { painkiller: 3, bandage: 2, energy_drink: 1 },
 
@@ -62,6 +69,34 @@ DATA.texts = {
   gotExp: "경험치 {n} 을(를) 얻었다.",
   levelUp: "{name} — 레벨 {lv}!",
   learnedSkill: "{name}: 새 스킬 「{skill}」 습득!",
+
+  // 날짜 · 임무 게시판
+  dayStart: "{day}일째 아침이 밝았다.",
+  dayLabel: "{day}일째",
+  boardTitle: "임무 게시판",
+  boardMain: "【메인】",
+  boardSub: "【서브】",
+  boardLocked: "— 아직 지령이 내려오지 않았다",
+  boardLockedHint: "다음 지령은 아직이다. 조금 쉬거나 서브 임무를 해 두자.",
+  boardGap: "공백기 {n}일째",
+  boardEmpty: "게시판에는 지금 받을 수 있는 임무가 없다.",
+  missionConfirm: "「{name}」 임무를 받을까?",
+  missionCleared: "임무 완료 — {name}",
+  veilChant: "어둠보다 나와 어둠보다 검게\n그 더러움을 씻어 정화하라",
+
+  // 상점
+  shopBuy: "사기",
+  shopSell: "팔기",
+  shopLeave: "나가기",
+  shopOwned: "가진 수:",
+  shopTotal: "합계",
+  shopEmpty: "지금은 파는 물건이 없다.",
+  shopNothingToSell: "팔 수 있는 물건이 없다.",
+  shopBought: "{name} ×{n} 을(를) 샀다.",
+  shopSold: "{name} ×{n} 을(를) 팔았다.",
+
+  // 수련
+  trainGain: "{name}: {gain}",
 
   noSave: "기억해 둔 꿈이 없다.",
   emptySlot: "— 비어 있음 —",

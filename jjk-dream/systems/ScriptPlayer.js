@@ -222,6 +222,24 @@ const ScriptPlayer = {
     // ── 알림 { notice: "글" }
     if ('notice' in L) { UI.toast(fillText(L.notice)); return; }
 
+    // ── 거점 생활 (systems/Town.js) ──
+    // 임무 게시판 { board: true } → 고르면 그 임무를 시작
+    if ('board' in L) { const id = await Mission.board(); if (id) await Mission.start(id, run); return; }
+    // 임무 { mission: "clear" } 완료·보상·귀환 / { mission: "retreat" } 포기 / { mission: "start", id: "m01" } 바로 시작
+    if ('mission' in L) {
+      if (L.mission === 'clear') await Mission.clear(run);
+      else if (L.mission === 'retreat') await Mission.retreat(run);
+      else if (L.mission === 'start') await Mission.start(L.id, run);
+      else Loader.warn(`mission: "${L.mission}" 을 모르겠습니다 (clear / retreat / start)`);
+      return;
+    }
+    // 상점 { shop: "kogen" }
+    if ('shop' in L) { await Shop.open(L.shop); return; }
+    // 수련 { train: true } (하루 한 번)
+    if ('train' in L) { await Training.open(run); return; }
+    // 하루 넘기기 { day: "next" }
+    if ('day' in L) { Day.next({ quiet: L.quiet }); return; }
+
     Loader.warn(`장면 "${run.scene}": 모르는 동작 ${JSON.stringify(L)}`);
   },
 };

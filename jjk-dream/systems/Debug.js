@@ -18,15 +18,17 @@ const Debug = {
       { label: '경험치 주기', desc: '파티 전원에게 경험치. 레벨업·스킬 습득 알림까지 그대로 나옴' },
       { label: '성장 곡선 보기', desc: 'data/actors/oc.js 의 growth 로 계산한 레벨별 능력치' },
       { label: '4급 주령 테스트 전투', desc: 'OC 하나를 시작 레벨로 혼자 세워 4급 주령 무리와 싸워 본다. 끝나면 원래 상태로 돌아감' },
+      { label: '임무 바로 시작', desc: 'data/missions.js 의 임무를 게시판 조건과 상관없이 바로 시작' },
+      { label: '하루 넘기기', desc: '날짜 +1 (공백기면 공백기 일수도 +1). 서브 임무가 늘어나는지 볼 때' },
       { label: '닫기', desc: '' },
     ];
     const w = UI.openList({ x: 16, y: 120, w: 300, items, title: '디버그',
       helpBox: { x: 16, y: 16, w: SCREEN_W - 32, h: 92 } });
-    let playId = null, gainResults = null, testBattle = null;
+    let playId = null, gainResults = null, testBattle = null, missionId = null;
     try {
       while (true) {
         const i = await w.choose();
-        if (i < 0 || i === 10) break;
+        if (i < 0 || i === 12) break;
         if (i === 0) { playId = await this.pickScene(); if (playId) break; }
         if (i === 1) await this.flagEditor();
         if (i === 2) { if (await this.warpMenu()) break; }
@@ -37,6 +39,8 @@ const Debug = {
         if (i === 7) { const r = await this.expMenu(); if (r) { gainResults = r; break; } }
         if (i === 8) await this.growthTable();
         if (i === 9) { testBattle = await this.pickTestBattle(); if (testBattle) break; }
+        if (i === 10) { missionId = await this.pickMission(); if (missionId) break; }
+        if (i === 11) Day.next();
       }
     } finally {
       w.close();
@@ -45,6 +49,22 @@ const Debug = {
     if (playId) ScriptPlayer.play(playId);
     if (gainResults) await Party.announce(gainResults);
     if (testBattle) await this.runTestBattle(testBattle);
+    if (missionId) {
+      if (Mission.current()) { UI.toast('이미 임무 중입니다 (출구에서 포기하고 다시)'); return; }
+      ScriptPlayer.running = true;
+      try { await Mission.start(missionId, { stop: false, scene: 'debug' }); }
+      finally { ScriptPlayer.running = false; Field.refreshEvents(); }
+    }
+  },
+
+  async pickMission() {
+    const ids = Object.keys(DATA.missions || {});
+    const i = await UI.list({ x: 330, y: 120, w: SCREEN_W - 346, rows: 9, title: '어느 임무?',
+      helpBox: { x: 16, y: 16, w: SCREEN_W - 32, h: 92 },
+      items: ids.map(id => { const m = DATA.missions[id];
+        return { label: `${m.kind === 'main' ? '[메인]' : '[서브]'} ${m.name}`, right: id,
+                 desc: `완료 ${Mission.clears(id)}회 · 맵 ${m.map} · ${(m.desc || '').split('\n')[0]}` }; }) });
+    return i < 0 ? null : ids[i];
   },
 
   // 4급 주령 테스트 전투: OC 고르기 → 무리 고르기

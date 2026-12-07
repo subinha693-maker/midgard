@@ -3,6 +3,7 @@
 //  이름 앞에 붙이는 특별한 말:
 //    아이템:painkiller  → 가진 개수      파티:itadori → 파티에 있으면 참
 //    엔                 → 가진 돈        맵:test_room → 지금 그 맵이면 참
+//    완료:m01           → 그 임무를 끝낸 횟수
 const Cond = {
   cache: {},
 
@@ -23,6 +24,7 @@ const Cond = {
     if (name.startsWith('아이템:')) return Inv.count(name.slice(4));
     if (name.startsWith('파티:')) return Party.has(name.slice(3));
     if (name.startsWith('맵:')) return !!(Game.state && Game.state.mapId === name.slice(2));
+    if (name.startsWith('완료:')) return Number(Flags.get('임무완료_' + name.slice(3))) || 0;
     if (name === '엔') return Game.state ? Game.state.yen : 0;
     return Flags.get(name);
   },

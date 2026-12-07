@@ -34,4 +34,22 @@ DATA.props = {
   door:          { src: "mi", rect: [339, 417, 42, 63],  foot: [1, 1], wall: true },
   counter:       { src: "mi", rect: [48, 759, 189, 84],  foot: [4, 1] },
   shutter:       { src: "mi", rect: [39, 1269, 114, 75], foot: [2, 1], wall: true },
+
+  // ── VX 현대 시트 (32px 원본 → 1.5배) ──
+  tree_big:      { src: "vxStreet", rect: [96, 0, 64, 64],   foot: [2, 1] },
+  vending_blue:  { src: "vxStreet", rect: [320, 0, 32, 64],  foot: [1, 1] },
+  vending_black: { src: "vxStreet", rect: [352, 0, 32, 64],  foot: [1, 1] },
+  bench_v:       { src: "vxStreet", rect: [192, 416, 32, 64], foot: [1, 1] },
+  bench_h:       { src: "vxStreet", rect: [192, 480, 64, 32], foot: [2, 1] },
+  trash_can:     { src: "vxStreet", rect: [96, 480, 32, 32], foot: [1, 1] },
+  manhole:       { src: "vxStreet", rect: [64, 480, 32, 32], foot: [1, 1], flat: true },
+  statue:        { src: "vxStreet", rect: [64, 416, 32, 64], foot: [1, 1] },
+  gate_pillar:   { src: "vxStreet", rect: [0, 224, 32, 64],  foot: [1, 1] },
+  notice_board:  { src: "vxStreet", rect: [320, 64, 64, 64], foot: [2, 1], wall: true },
+  whiteboard:    { src: "vxStreet", rect: [320, 352, 64, 64], foot: [2, 1] },
+  fence_wood:    { src: "vxStreet", rect: [96, 288, 160, 64], foot: [5, 1] },
+  desk_long:     { src: "vxOffice", rect: [64, 320, 64, 32], foot: [2, 1] },
+  sofa_brown:    { src: "vxOffice", rect: [0, 320, 64, 32],  foot: [2, 1] },
+  rug_round:     { src: "vxOffice", rect: [256, 256, 96, 96], foot: [2, 2], flat: true },
+  water_cooler:  { src: "vxOffice", rect: [480, 256, 32, 64], foot: [1, 1] },
 };
