@@ -48,6 +48,15 @@ DATA.animations = {
     file: "sparkle_swirl", frames: [0, 17], fps: 20, scale: 1.2, blend: "add",
     use: "시간 인식 · 가속(요루), 버프 계열 공통",
   },
+  vortex_dark: {
+    file: "vortex_dark", frames: [0, 8], fps: 16, scale: 1.3, blend: "add",
+    use: "주령의 상태이상 술식(공포·속박) — 검은 소용돌이",
+  },
+  domain_dome: {
+    file: "domain_dome", frames: [0, 26], fps: 20, scale: 1.8, blend: "add",
+    flash: "#ffffff",
+    use: "영역전개 공통 — 돔이 닫히는 연출",
+  },
 };
 
 /* 스킬에 이펙트가 없을 때 기본값 */

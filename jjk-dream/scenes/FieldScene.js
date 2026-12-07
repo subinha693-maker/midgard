@@ -1,0 +1,427 @@
+// 탑다운 맵: 타일 그리기, 충돌, 포털, NPC·조사 지점, 카메라
+class FieldScene extends Phaser.Scene {
+  constructor() { super('Field'); }
+
+  init(data) { this.startData = data || {}; }
+
+  create() {
+    window.Field = this;
+    this.mapObjs = [];
+    this.faded = false;
+    this.transferring = false;
+    this.cursors = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SHIFT');
+    this.input.keyboard.on('keydown', e => this.onKey(e));
+    this.stamp = this.make.image({ key: '__WHITE', add: false }).setOrigin(0);
+
+    const st = Game.state;
+    this.player = new FieldActor(this, Game.oc().sprite, st.x, st.y, st.dir);
+    this.loadMap(st.mapId);
+    this.cameras.main.fadeIn(300);
+
+    if (!FieldScene.unloadHooked) {
+      FieldScene.unloadHooked = true;
+      window.addEventListener('beforeunload', () => {
+        if (DATA.config.debug && DATA.config.debugResume && window.Field && Field.scene.isActive()) Save.stashForReload();
+      });
+    }
+    if (this.startData.openDebug) this.time.delayedCall(350, () => Debug.openMain());
+    this.events.on('shutdown', () => { this.input.keyboard.removeAllListeners('keydown'); });
+  }
+
+  // ───────────── 맵 만들기 ─────────────
+  loadMap(id) {
+    let map = DATA.maps[id];
+    if (!map) { Loader.warn(`맵 "${id}" 가 없습니다 (data/maps, manifest 확인)`); id = DATA.config.startMap; map = DATA.maps[id]; }
+    this.mapObjs.forEach(o => o.destroy());
+    this.mapObjs = [];
+    (this.evList || []).forEach(ev => ev.actor && ev.actor.destroy());
+    this.map = map;
+    this.mapId = id;
+    Game.state.mapId = id;
+
+    const rows = map.ground || [];
+    const H = rows.length;
+    const W = Math.max(...rows.map(r => (typeof r === 'string' ? [...r] : r).length));
+    rows.forEach((r, i) => {
+      const len = (typeof r === 'string' ? [...r] : r).length;
+      if (len !== W) Loader.warn(`맵 ${id}: ${i}번째 줄 글자 수가 ${len}개 (다른 줄은 ${W}개)`);
+    });
+    this.mapW = W; this.mapH = H;
+    const legend = Object.assign({}, DATA.tilesets[map.tileset] || {}, map.legend || {});
+    if (!DATA.tilesets[map.tileset]) Loader.warn(`맵 ${id}: tileset "${map.tileset}" 가 data/tilesets.js 에 없습니다`);
+
+    // 바닥·벽 → 한 장의 그림으로 굽기
+    const rt = this.add.renderTexture(0, 0, W * TILE, H * TILE).setOrigin(0).setDepth(-100);
+    this.mapObjs.push(rt);
+    this.solid = [];
+    const unknown = new Set();
+    for (let y = 0; y < H; y++) {
+      const row = typeof rows[y] === 'string' ? [...rows[y]] : rows[y];
+      this.solid.push([]);
+      for (let x = 0; x < W; x++) {
+        const c = row[x];
+        const def = legend[c];
+        if (!def) {
+          if (c !== undefined) unknown.add(c);
+          rt.fill(0xff00ff, 1, x * TILE, y * TILE, TILE, TILE);
+          this.solid[y].push(true);
+          continue;
+        }
+        this.solid[y].push(!!def.solid);
+        if (def.color) rt.fill(hexColor(def.color), 1, x * TILE, y * TILE, TILE, TILE);
+        if (def.tile) this.drawTile(rt, def.tile, x * TILE, y * TILE);
+      }
+    }
+    if (unknown.size) Loader.warn(`맵 ${id}: tileset 에 없는 글자 ${[...unknown].map(c => `"${c}"`).join(' ')} (분홍 칸)`);
+
+    // 소품
+    for (const p of map.props || []) this.placeProp(p);
+
+    // 포털
+    this.portals = map.portals || [];
+
+    // 이벤트
+    this.evList = (map.events || []).map(def => ({
+      def, actor: null, visible: false,
+      x: def.at ? def.at[0] : -99, y: def.at ? def.at[1] : -99,
+    }));
+    this.autoGuard = new Set();
+    this.refreshEvents();
+
+    // 카메라: 맵이 화면보다 작으면 가운데, 크면 주인공을 따라감
+    const cam = this.cameras.main;
+    const bw = W * TILE, bh = H * TILE;
+    const bx = bw < SCREEN_W ? (bw - SCREEN_W) / 2 : 0;
+    const by = bh < SCREEN_H ? (bh - SCREEN_H) / 2 : 0;
+    cam.setBounds(bx, by, Math.max(bw, SCREEN_W), Math.max(bh, SCREEN_H));
+    this.placePlayer(Game.state.x, Game.state.y, Game.state.dir);
+    if (this.player.sprite) cam.startFollow(this.player.sprite, true, 1, 1, 0, TILE / 2);
+  }
+
+  // "시트:열,행" 타일 하나를 그림에 찍기
+  drawTile(rt, ref, px, py) {
+    const m = /^(\w+):(\d+),(\d+)$/.exec(ref);
+    if (!m) { Loader.warn(`타일 지정 "${ref}" 형식이 틀렸습니다 (예: "rb:12,13")`); return; }
+    const [, sheet, col, row] = m;
+    const s = DATA.sheets[sheet];
+    if (!s || !this.textures.exists('sheet_' + sheet)) { Loader.warn(`타일 시트 "${sheet}" 가 없습니다`); return; }
+    const tex = this.textures.get('sheet_' + sheet);
+    const name = `t${col},${row}`;
+    if (!tex.has(name)) tex.add(name, 0, col * s.size, row * s.size, s.size, s.size);
+    this.stamp.setTexture('sheet_' + sheet, name).setScale(TILE / s.size);
+    rt.draw(this.stamp, px, py);
+  }
+
+  placeProp(p) {
+    const d = DATA.props[p.prop];
+    if (!d) { Loader.warn(`소품 "${p.prop}" 가 data/props.js 에 없습니다`); return; }
+    const s = DATA.sheets[d.src];
+    if (!s || !this.textures.exists('sheet_' + d.src)) { Loader.warn(`소품 "${p.prop}": 시트 "${d.src}" 가 없습니다`); return; }
+    const tex = this.textures.get('sheet_' + d.src);
+    const name = 'r' + d.rect.join(',');
+    if (!tex.has(name)) tex.add(name, 0, ...d.rect);
+    const sc = TILE / s.size;
+    const [fw, fh] = d.foot || [1, 1];
+    const [x, y] = p.at;
+    const w = d.rect[2] * sc;
+    const bottom = (y + fh) * TILE;
+    const img = this.add.image(x * TILE + (fw * TILE - w) / 2, bottom, 'sheet_' + d.src, name).setOrigin(0, 1).setScale(sc);
+    img.setDepth(d.flat ? -50 : d.wall ? -40 : bottom - 1);
+    this.mapObjs.push(img);
+    if (!d.flat && !d.wall) {
+      for (let yy = y; yy < y + fh; yy++) for (let xx = x; xx < x + fw; xx++) if (this.solid[yy]) this.solid[yy][xx] = true;
+    }
+  }
+
+  placePlayer(x, y, dir) {
+    const p = this.player;
+    p.x = x; p.y = y;
+    if (dir) p.dir = dir;
+    p.place(); p.refreshFrame();
+    Object.assign(Game.state, { x, y, dir: p.dir });
+  }
+
+  // 조건이 바뀌면 NPC가 나타나거나 사라진다
+  refreshEvents() {
+    for (const ev of this.evList || []) {
+      const vis = Cond.test(ev.def.show);
+      ev.visible = vis;
+      if (vis && ev.def.sprite && !ev.actor) {
+        ev.actor = new FieldActor(this, ev.def.sprite, ev.x, ev.y, ev.def.dir || 'down');
+      } else if (!vis && ev.actor) {
+        ev.x = ev.actor.x; ev.y = ev.actor.y;
+        ev.actor.destroy(); ev.actor = null;
+      }
+    }
+  }
+
+  // ───────────── 충돌 ─────────────
+  evPos(ev) { return ev.actor ? [ev.actor.x, ev.actor.y] : [ev.x, ev.y]; }
+
+  eventsAt(x, y) {
+    return (this.evList || []).filter(ev => {
+      if (!ev.visible || !ev.def.at) return false;
+      const [ex, ey] = this.evPos(ev);
+      const w = ev.actor ? 1 : (ev.def.w || 1), h = ev.actor ? 1 : (ev.def.h || 1);
+      return x >= ex && x < ex + w && y >= ey && y < ey + h;
+    });
+  }
+
+  portalAt(x, y) {
+    return this.portals.find(p => p.at[0] === x && p.at[1] === y && Cond.test(p.if));
+  }
+
+  inMap(x, y) { return x >= 0 && y >= 0 && x < this.mapW && y < this.mapH; }
+
+  passable(x, y, mover) {
+    if (!this.inMap(x, y)) return false;
+    if (mover === this.player && this.portalAt(x, y)) return true;
+    if (this.solid[y][x]) return false;
+    if (mover !== this.player && this.player.x === x && this.player.y === y) return false;
+    for (const ev of this.eventsAt(x, y)) {
+      if (ev.actor === mover) continue;
+      if (ev.def.block || (ev.actor && !ev.def.through)) return false;
+    }
+    return true;
+  }
+
+  findOpenTile(map) {
+    const rows = map.ground;
+    for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) {
+      const d = (DATA.tilesets[map.tileset] || {})[rows[y][x]];
+      if (d && !d.solid) return [x, y];
+    }
+    return [1, 1];
+  }
+
+  // ───────────── 입력 ─────────────
+  busy() {
+    return this.transferring || ScriptPlayer.running || UI.busy() || Menu.open || Debug.open || !this.scene.isActive();
+  }
+
+  onKey(e) {
+    if (UI.consumed(e) || this.busy() || e.repeat) return;
+    const k = KEYMAP[e.code];
+    // 방향키를 톡 눌러도 한 칸 (누르고 있으면 update 에서 계속 걸음)
+    if (DIRS[k] && !this.player.moving) { this.tryMove(k); return; }
+    if (k === 'ok') this.checkAction();
+    else if (k === 'cancel') Menu.openMain();
+    else if (e.code === 'F9' || e.code === 'Backquote') { e.preventDefault && e.preventDefault(); Debug.openMain(); }
+  }
+
+  inputDir() {
+    const c = this.cursors;
+    if (c.UP.isDown || c.W.isDown) return 'up';
+    if (c.DOWN.isDown || c.S.isDown) return 'down';
+    if (c.LEFT.isDown || c.A.isDown) return 'left';
+    if (c.RIGHT.isDown || c.D.isDown) return 'right';
+    return null;
+  }
+
+  update(time, delta) {
+    if (!Game.state) return;
+    Game.state.playtime += delta / 1000;
+    if (this.busy() || this.player.moving) return;
+    if (this.checkAuto()) return;
+    const dir = this.inputDir();
+    if (dir) this.tryMove(dir);
+  }
+
+  async tryMove(dir) {
+    const p = this.player;
+    const [dx, dy] = DIRS[dir];
+    const nx = p.x + dx, ny = p.y + dy;
+    if (!this.passable(nx, ny, p)) {
+      p.face(dir);
+      Game.state.dir = dir;
+      // 부딪혀도 실행되는 이벤트 (touch)
+      const ev = this.eventsAt(nx, ny).find(e => e.def.trigger === 'touch');
+      if (ev) this.runEvent(ev);
+      return;
+    }
+    const frames = this.cursors.SHIFT.isDown ? DATA.config.dashFrames : DATA.config.moveFrames;
+    await p.moveStep(dir, frames);
+    Object.assign(Game.state, { x: p.x, y: p.y, dir: p.dir });
+    this.afterStep();
+  }
+
+  afterStep() {
+    const p = this.player;
+    const portal = this.portalAt(p.x, p.y);
+    if (portal) {
+      this.warp(portal.to, portal.pos[0], portal.pos[1], portal.dir, { fade: true });
+      return;
+    }
+    const ev = this.eventsAt(p.x, p.y).find(e => e.def.trigger === 'touch');
+    if (ev) this.runEvent(ev);
+  }
+
+  checkAction() {
+    const p = this.player;
+    if (p.moving) return;
+    const [dx, dy] = DIRS[p.dir];
+    const fx = p.x + dx, fy = p.y + dy;
+    let ev = this.eventsAt(fx, fy).find(e => (e.def.trigger || 'action') === 'action');
+    if (!ev) ev = this.eventsAt(p.x, p.y).find(e => (e.def.trigger || 'action') === 'action' && !e.actor);
+    if (ev) this.runEvent(ev);
+  }
+
+  pageOf(ev) {
+    const pages = ev.def.pages || (ev.def.run ? [{ run: ev.def.run }] : []);
+    const i = pages.findIndex(pg => Cond.test(pg.if));
+    return i < 0 ? null : { page: pages[i], index: i };
+  }
+
+  runEvent(ev) {
+    const hit = this.pageOf(ev);
+    if (!hit) return;
+    if (ev.actor && ev.def.turn !== false && (ev.def.trigger || 'action') === 'action') ev.actor.faceToward(this.player.x, this.player.y);
+    const pg = hit.page;
+    if (pg.run) ScriptPlayer.play(pg.run, { event: ev });
+    else if (pg.warp) this.warp(pg.warp[0], pg.warp[1], pg.warp[2], pg.warp[3], { fade: true });
+  }
+
+  // 자동 실행 이벤트: 맵에 들어올 때마다 페이지 하나당 한 번
+  checkAuto() {
+    for (const ev of this.evList || []) {
+      if (!ev.visible || ev.def.trigger !== 'auto') continue;
+      const hit = this.pageOf(ev);
+      if (!hit) continue;
+      const key = `${ev.def.id || ''}:${hit.index}`;
+      if (this.autoGuard.has(key)) continue;
+      this.autoGuard.add(key);
+      this.runEvent(ev);
+      return true;
+    }
+    return false;
+  }
+
+  // ───────────── 스크립트용 기능 ─────────────
+  findActor(name, run) {
+    if (name === 'player' || name === '주인공') return this.player;
+    if ((name === 'this' || name === '이벤트') && run && run.event) return run.event.actor;
+    const ev = (this.evList || []).find(e => e.actor && (e.def.id === name || e.def.name === name));
+    return ev ? ev.actor : null;
+  }
+
+  async moveActor(a, L, frames) {
+    const through = !!L.through;
+    const stepTo = async dir => {
+      const [dx, dy] = DIRS[dir];
+      if (!through && !this.passable(a.x + dx, a.y + dy, a)) { a.face(dir); return; }
+      await a.moveStep(dir, frames);
+    };
+    if (L.route) {
+      for (const r of L.route) {
+        const m = /^(up|down|left|right)(?:\*(\d+))?$/.exec(r);
+        if (!m) { Loader.warn(`route 안의 "${r}" 를 모르겠습니다 (up/down/left/right, up*3)`); continue; }
+        for (let i = 0; i < Number(m[2] || 1); i++) await stepTo(m[1]);
+      }
+    } else if (L.to) {
+      const path = this.findPath(a, L.to[0], L.to[1], through);
+      if (!path) {
+        Loader.warn(`${L.move}: [${L.to}] 까지 길이 없어 순간이동합니다`);
+        a.x = L.to[0]; a.y = L.to[1]; a.place();
+      } else {
+        for (const dir of path) await a.moveStep(dir, frames);
+      }
+    }
+    if (a === this.player) Object.assign(Game.state, { x: a.x, y: a.y, dir: a.dir });
+  }
+
+  findPath(a, tx, ty, through) {
+    if (a.x === tx && a.y === ty) return [];
+    const key = (x, y) => x + ',' + y;
+    const prev = new Map([[key(a.x, a.y), null]]);
+    const q = [[a.x, a.y]];
+    while (q.length) {
+      const [x, y] = q.shift();
+      for (const dir of ['up', 'down', 'left', 'right']) {
+        const [dx, dy] = DIRS[dir];
+        const nx = x + dx, ny = y + dy, k = key(nx, ny);
+        if (prev.has(k)) continue;
+        const goal = nx === tx && ny === ty;
+        if (!this.inMap(nx, ny)) continue;
+        if (!through && !goal && !this.passable(nx, ny, a)) continue;
+        if (!through && goal && this.solid[ny][nx]) continue;
+        prev.set(k, [key(x, y), dir]);
+        if (goal) {
+          const path = [];
+          let cur = k;
+          while (prev.get(cur)) { const [pk, d] = prev.get(cur); path.unshift(d); cur = pk; }
+          return path;
+        }
+        q.push([nx, ny]);
+      }
+    }
+    return null;
+  }
+
+  async warp(mapId, x, y, dir, opt = {}) {
+    if (!DATA.maps[mapId]) { Loader.warn(`이동할 맵 "${mapId}" 가 없습니다`); return; }
+    this.transferring = true;
+    const wasFaded = this.faded;
+    if (opt.fade && !wasFaded) await this.fade('out', 15);
+    Object.assign(Game.state, { x, y, dir: dir || this.player.dir });
+    this.loadMap(mapId);
+    if (opt.fade && !wasFaded) await this.fade('in', 15);
+    this.transferring = false;
+  }
+
+  fade(mode, frames, color) {
+    const cam = this.cameras.main;
+    const ms = Math.max(1, frames * 1000 / 60);
+    const [r, g, b] = color === 'white' ? [255, 255, 255] : [0, 0, 0];
+    return new Promise(resolve => {
+      if (mode === 'out') {
+        this.faded = true;
+        cam.once('camerafadeoutcomplete', () => resolve());
+        cam.fadeOut(ms, r, g, b);
+      } else {
+        if (!this.faded) { resolve(); return; }
+        this.faded = false;
+        cam.once('camerafadeincomplete', () => resolve());
+        cam.fadeIn(ms, r, g, b);
+      }
+    });
+  }
+
+  shake(power, frames, wait = true) {
+    const ms = frames * 1000 / 60;
+    this.cameras.main.shake(ms, power / SCREEN_W);
+    return wait ? this.wait(frames) : Promise.resolve();
+  }
+
+  wait(frames) {
+    return new Promise(r => this.time.delayedCall(frames * 1000 / 60, r));
+  }
+
+  // 전투 (1단계에서는 임시 화면) → 1 승리 / 2 패배 / 3 도주
+  runBattle(troop, opt = {}) {
+    return new Promise(resolve => {
+      this.scene.pause();
+      this.scene.launch('Battle', { troop, opt, done: result => {
+        this.scene.stop('Battle');
+        this.scene.resume();
+        resolve(result);
+      } });
+    });
+  }
+
+  // 패배: "꿈이 잠시 흐려진다" → 마지막 저장 지점에서 다시
+  async defeat() {
+    await this.fade('out', 40, 'white');
+    await UI.say({ text: DATA.texts.defeat });
+    const slot = Save.lastSlot();
+    if (slot && Save.load(slot)) {
+      this.scene.restart();
+    } else {
+      // 저장한 적이 없으면 시작 지점으로
+      const cfg = DATA.config;
+      Party.healAll();
+      Object.assign(Game.state, { x: cfg.startPos[0], y: cfg.startPos[1], dir: cfg.startDir });
+      this.loadMap(cfg.startMap);
+      await this.fade('in', 40, 'white');
+    }
+  }
+}
