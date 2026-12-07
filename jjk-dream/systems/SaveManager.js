@@ -8,7 +8,7 @@ const Save = {
   },
   exists(i) { return !!this.read(i); },
   any() { for (let i = 1; i <= DATA.config.saveSlots; i++) if (this.exists(i)) return true; return false; },
-  lastSlot() { return Number(localStorage.getItem(this.LAST)) || 0; },
+  lastSlot() { try { return Number(localStorage.getItem(this.LAST)) || 0; } catch (e) { return 0; } },
 
   save(i) {
     const st = Game.state;
@@ -41,7 +41,7 @@ const Save = {
     if (!d) return false;
     Game.state = d.state;
     Flags.restore(d.flags);
-    localStorage.setItem(this.LAST, String(i));
+    try { localStorage.setItem(this.LAST, String(i)); } catch (e) {}
     return true;
   },
 
