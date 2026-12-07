@@ -3,6 +3,7 @@ class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
 
   preload() {
+    Loader.bootDone();
     const W = 816, H = 624;
     const bar = this.add.graphics();
     const label = this.add.text(W / 2, H / 2 - 30, '꿈을 불러오는 중…', { fontFamily: DATA.config.font, fontSize: '20px', color: '#ffd2e6' }).setOrigin(0.5);

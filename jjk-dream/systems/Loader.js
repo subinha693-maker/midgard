@@ -7,15 +7,23 @@ const Loader = {
   errors: [],
 
   // <script> 태그를 하나씩 붙여 불러온다 (file:// 로 열어도 동작)
+  // 한꺼번에 내려받되(async = false) 실행은 목록 순서대로. 핸드폰에서 하나씩 받으면 오래 걸려서
   loadData(files) {
-    return files.reduce((p, src) => p.then(() => new Promise(resolve => {
+    let done = 0;
+    const bar = document.querySelector('#boot .bar i');
+    return Promise.all(files.map(src => new Promise(resolve => {
       const s = document.createElement('script');
       s.src = src;
-      s.onload = resolve;
-      s.onerror = () => { Loader.report(`<b>${src}</b> 파일을 찾을 수 없습니다. data/manifest.js 의 이름을 확인하세요.`); resolve(); };
+      s.async = false;
+      const fin = () => { done++; if (bar) bar.style.width = Math.round(done / files.length * 100) + '%'; resolve(); };
+      s.onload = fin;
+      s.onerror = () => { Loader.report(`<b>${src}</b> 파일을 찾을 수 없습니다. data/manifest.js 의 이름을 확인하세요.`); fin(); };
       document.head.appendChild(s);
-    })), Promise.resolve());
+    })));
   },
+
+  // 그림을 불러오기 시작하면 HTML 로딩 글자는 치움
+  bootDone() { const b = document.getElementById('boot'); if (b) b.remove(); },
 
   report(html) {
     this.errors.push(html);

@@ -1,5 +1,6 @@
 // 게임 시작: Phaser 설정
 function startGame() {
+  if (!window.Phaser || !DATA.config) Loader.bootDone();
   if (!window.Phaser) { Loader.report('<b>Phaser</b> 를 불러오지 못했습니다. 인터넷 연결 또는 lib/phaser.min.js 를 확인하세요.'); return; }
   if (!DATA.config) { Loader.report('<b>data/config/game_config.js</b> 를 읽지 못해 시작할 수 없습니다.'); return; }
   Flags.loadPersist();
