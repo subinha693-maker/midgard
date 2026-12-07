@@ -19,7 +19,7 @@ DATA.troops = {
     name: "벌집 주령 무리", enemies: ["wasp", "wasp"], mode: "normal", canEscape: true,
   },
   test_gojo_trial: {
-    name: "고죠의 시험 (꿈속 주령)", enemies: ["bat_demon", "jellyfish", "serpent"], mode: "normal", canEscape: false,
+    name: "고죠의 시험", enemies: ["bat_demon", "jellyfish", "serpent"], mode: "normal", canEscape: false,
   },
   // 이벤트 전투 옵션 예시
   test_lose:    { name: "지는 전투 시험", enemies: ["cerberus"], mode: "lose", turns: 3, canEscape: false },

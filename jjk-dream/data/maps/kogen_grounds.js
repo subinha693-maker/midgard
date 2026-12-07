@@ -57,15 +57,15 @@ DATA.maps.kogen_grounds = {
     { at: [13, 18], to: "kogen_forest",   pos: [8, 1], dir: "down" },
   ],
   events: [
-    // 이타도리: 운동장에서 몸을 풀고 있다 (진행·회차에 따라 대사가 바뀜)
+    // 이타도리: 운동장에서 몸을 풀고 있다 (진행에 따라 대사가 바뀜)
     { id: "itadori", name: "이타도리", sprite: "itadori", at: [6, 12], dir: "down",
       show: "거점개방 && !파티:itadori && (!이타도리_사망 || 이타도리_부활)",
       pages: [ { run: "kogen_itadori" } ] },
     // 판다 자리 대신 마키 선배는 수련장에 있음. 운동장 동상
     { id: "statue", at: [9, 7], pages: [ { run: "kogen_statue" } ] },
-    // 칸야: 두 번째 꿈부터, 또는 첫 메인 임무를 끝낸 뒤 동상 옆에 서 있다
+    // 칸야(???): 첫 메인 임무를 끝낸 뒤 동상 옆에 서 있다
     { id: "kanya", name: "칸야", sprite: "kanya", at: [10, 7], dir: "down",
-      show: "회차 >= 2 || 메인진행 >= 1",
+      show: "메인진행 >= 1",
       pages: [ { run: "kogen_kanya" } ] },
     // 자판기
     { id: "vending", at: [17, 14], w: 2, pages: [ { run: "kogen_vending" } ] },

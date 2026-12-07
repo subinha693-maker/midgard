@@ -1,4 +1,4 @@
-// 타이틀: 새 게임 / 이어하기 / 회차 기록 보기 (+ 디버그)
+// 타이틀: 새 게임 / 이어하기 / 기록 (+ 디버그)
 class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
 
@@ -18,8 +18,6 @@ class TitleScene extends Phaser.Scene {
     }
     this.add.text(W / 2, 170, DATA.config.title, { fontFamily: DATA.config.font, fontSize: '56px', color: '#ffe6f2', stroke: '#3a0f2a', strokeThickness: 6 }).setOrigin(0.5);
     this.add.text(W / 2, 232, DATA.config.subtitle, { fontFamily: DATA.config.font, fontSize: '20px', color: '#d9a7c4' }).setOrigin(0.5);
-    const loop = Flags.get('회차');
-    if (loop > 1) this.add.text(W / 2, 262, `— ${loop}회차 —`, { fontFamily: DATA.config.font, fontSize: '16px', color: '#b48aa6' }).setOrigin(0.5);
     this.cameras.main.fadeIn(400);
     this.menu();
   }

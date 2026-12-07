@@ -14,7 +14,7 @@ class FieldScene extends Phaser.Scene {
     this.stamp = this.make.image({ key: '__WHITE', add: false }).setOrigin(0);
 
     const st = Game.state;
-    this.player = new FieldActor(this, Game.oc().sprite, st.x, st.y, st.dir);
+    this.player = new FieldActor(this, Game.oc() ? Game.oc().sprite : (st.sprite || 'silhouette'), st.x, st.y, st.dir);
     this.loadMap(st.mapId);
     this.cameras.main.fadeIn(300);
 
@@ -99,6 +99,9 @@ class FieldScene extends Phaser.Scene {
     // 소품
     for (const p of map.props || []) this.placeProp(p);
 
+    // 별빛 공간 (map.space)
+    this.buildSpace(map.space, W, H);
+
     // 포털
     this.portals = map.portals || [];
 
@@ -124,6 +127,83 @@ class FieldScene extends Phaser.Scene {
     this.setVeil(!!(ms && ms.veil && !map.base));
     // 무작위 전투 걸음 수
     this.resetEncounter();
+  }
+
+  // ───────────── 별빛 공간 (dream_void 같은 맵) ─────────────
+  // map.space = { stars: 별 개수, floor: { at: [x, y] (칸, 소수 가능), r: 반지름(칸), color, edge } }
+  buildSpace(sp, W, H) {
+    this.stars = null;
+    if (!sp) return;
+    const g = this.add.graphics().setDepth(-90);
+    this.mapObjs.push(g);
+    this.stars = { g, list: [], w: W * TILE, h: H * TILE };
+    for (let i = 0; i < (sp.stars || 60); i++) {
+      this.stars.list.push({ x: Math.random() * W * TILE, y: Math.random() * H * TILE,
+        r: Math.random() < 0.15 ? 2 : 1, vx: -4 - Math.random() * 6, vy: -2 - Math.random() * 5,
+        a: Math.random(), da: 0.2 + Math.random() * 0.6 });
+    }
+    const f = sp.floor;
+    if (f) {
+      const cx = (f.at[0] + 0.5) * TILE, cy = (f.at[1] + 0.5) * TILE, r = f.r * TILE, h = r * 2 * (f.flat ?? 0.9);
+      const fl = this.add.graphics().setDepth(-80);
+      this.mapObjs.push(fl);
+      // 아래로 비치는 옅은 빛
+      for (let k = 6; k >= 1; k--) { fl.fillStyle(hexColor(f.glow || '#5a3a8a'), 0.05); fl.fillEllipse(cx, cy + 8, r * 2 + k * 18, h + k * 14); }
+      fl.fillStyle(hexColor(f.color || '#241a33'), 1); fl.fillEllipse(cx, cy, r * 2, h);
+      fl.fillStyle(0xffffff, 0.04); fl.fillEllipse(cx, cy - h * 0.06, r * 1.6, h * 0.75);
+      fl.lineStyle(2, hexColor(f.edge || '#b98ad8'), 0.7); fl.strokeEllipse(cx, cy, r * 2, h);
+    }
+  }
+
+  updateSpace(delta) {
+    const S = this.stars;
+    if (!S) return;
+    const dt = delta / 1000;
+    S.g.clear();
+    for (const s of S.list) {
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.x < -4) s.x += S.w + 8; if (s.y < -4) s.y += S.h + 8;
+      s.a += s.da * dt; const al = 0.25 + 0.75 * Math.abs(Math.sin(s.a * 2));
+      S.g.fillStyle(0xe8dcff, al);
+      S.g.fillRect(Math.round(s.x), Math.round(s.y), s.r, s.r);
+    }
+  }
+
+  // 이벤트 float: "talk" = 그 캐릭터가 말하는 동안(이름표가 name 또는 speakers 중 하나) 살짝 떠서 오르내림
+  //                true   = 늘 떠 있음
+  updateFloat(time) {
+    const m = UI.msg;
+    const talking = m && m.box && m.box.visible && m.nameBox && m.nameBox.visible ? m.nameText.text : null;
+    for (const ev of this.evList || []) {
+      const d = ev.def, a = ev.actor;
+      if (!d.float || !a || !a.sprite || a.moving) continue;
+      const on = d.float === true || (talking && (talking === d.name || (d.speakers || []).includes(talking)));
+      a.floatT = (a.floatT || 0) + ((on ? 1 : 0) - (a.floatT || 0)) * 0.08;   // 부드럽게 떠오르고 내려앉음
+      const off = a.floatT * (5 + 3 * Math.sin(time / 380));
+      a.sprite.y = a.y * TILE + TILE - off;
+    }
+  }
+
+  // 주인공 도트를 다른 그림으로 바꾸며 반짝 (OC를 고를 때)
+  transform(spriteKey) {
+    const p = this.player;
+    return new Promise(resolve => {
+      const cx = p.x * TILE + TILE / 2, cy = p.y * TILE + TILE / 2;
+      const flash = this.add.circle(cx, cy, TILE * 0.6, 0xffffff, 0.9).setDepth(999998);
+      this.tweens.add({ targets: flash, scale: 2.6, alpha: 0, duration: 520, ease: 'Cubic.easeOut', onComplete: () => flash.destroy() });
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2, dist = TILE * (0.9 + Math.random() * 0.7);
+        const sp = this.add.star(cx, cy, 4, 2, 6, i % 2 ? 0xffe6f4 : 0xc9a8ff).setDepth(999999);
+        this.tweens.add({ targets: sp, x: cx + Math.cos(ang) * dist, y: cy + Math.sin(ang) * dist * 0.8, angle: 180,
+          alpha: 0, scale: 0.4, duration: 700 + Math.random() * 300, ease: 'Quad.easeOut', onComplete: () => sp.destroy() });
+      }
+      this.time.delayedCall(120, () => {
+        p.setSprite(spriteKey);
+        p.face(p.dir);
+        if (p.sprite) this.cameras.main.startFollow(p.sprite, true, 1, 1, 0, TILE / 2);
+      });
+      this.time.delayedCall(800, resolve);
+    });
   }
 
   // ───────────── 장막 ─────────────
@@ -366,6 +446,8 @@ class FieldScene extends Phaser.Scene {
 
   update(time, delta) {
     if (!Game.state) return;
+    this.updateSpace(delta);
+    this.updateFloat(time);
     Game.state.playtime += delta / 1000;
     if (this.busy() || this.player.moving) return;
     if (this.checkAuto()) return;
@@ -519,6 +601,9 @@ class FieldScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const ms = Math.max(1, frames * 1000 / 60);
     const [r, g, b] = color === 'white' ? [255, 255, 255] : [0, 0, 0];
+    // 앞의 페이드(예: wait: false 로 천천히 어두워지는 중)가 아직 진행 중이면 끊고 새로 시작
+    // (그대로 두면 Phaser 가 새 페이드를 무시해 끝 신호가 오지 않음)
+    if (cam.fadeEffect.isRunning) cam.fadeEffect.reset();
     return new Promise(resolve => {
       if (mode === 'out') {
         this.faded = true;
@@ -555,7 +640,7 @@ class FieldScene extends Phaser.Scene {
     });
   }
 
-  // 패배: "꿈이 잠시 흐려진다" → 마지막 저장 지점에서 다시
+  // 패배: "의식이 멀어진다" (texts.defeat) → 마지막 저장 지점에서 다시
   async defeat() {
     await this.fade('out', 40, 'white');
     await UI.say({ text: DATA.texts.defeat });

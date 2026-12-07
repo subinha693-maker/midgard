@@ -17,6 +17,9 @@ DATA.sprites = {
   saki:      { file: "saki",      note: "푸른 긴 머리 + 망토, 성인 느낌. 비·날씨" },
   hiro:      { file: "hiro",      note: "갈색 뻗친 머리 + 털 깃. 거친 생존형" },
 
+  // ── OC를 고르기 전 주인공: 얼굴 없는 검은 실루엣 (from 의 도트를 까맣게 칠해 만듦) ──
+  silhouette: { from: "kugisaki", color: "#07060c", note: "인트로에서 모습을 고르기 전" },
+
   // ── 꿈의 주인 / 꿈꾸는 사람 ──
   kanya:     { file: "kanya",     note: "보라 긴 머리 + 붉은 머리띠, 걷기 모션 포함 (사용자 지정)" },
   megumi:    { file: "megumi",    frame: 48, note: "검은 뻗친 머리 + 검은 옷 (사용자 지정, 48px 도트)" },

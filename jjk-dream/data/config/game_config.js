@@ -3,8 +3,8 @@
    · 숫자와 문구만 바꾸고 저장 → 브라우저 F5
    ───────────────────────────────────────── */
 DATA.config = {
-  title: "꿈의 상영",
-  subtitle: "유메노 칸야의 극장",
+  title: "청춘주술록",
+  subtitle: "2018, 도쿄",
 
   // 새 게임 → 이 장면부터 (data/script). 장면 안에서 OC 선택·맵 시작까지 진행
   openingScene: "ch1_opening",
@@ -58,14 +58,14 @@ DATA.config = {
 DATA.texts = {
   newGame: "새 게임",
   continue: "이어하기",
-  records: "회차 기록 보기",
+  records: "기록",
   debug: "디버그",
 
-  ocSelectTitle: "이번 꿈의 배역을 고른다",
-  ocConfirm: "이 배역으로 꿈을 시작할까?",
+  ocSelectTitle: "당신의 모습을 고른다",
+  ocConfirm: "이 모습으로 시작할까?",
   ocCardTech: "술식",
   ocCardStart: "시작",
-  ocSelectHelp: "←→ 배역 고르기   확인: 결정   취소: 타이틀로",
+  ocSelectHelp: "←→ 모습 고르기   확인: 결정   취소: 타이틀로",
   ocSelectHelpScript: "←→ 모습 고르기   확인: 결정",
   narrateSkip: "취소 키: 건너뛰기",
 
@@ -102,13 +102,13 @@ DATA.texts = {
   // 수련
   trainGain: "{name}: {gain}",
 
-  noSave: "기억해 둔 꿈이 없다.",
+  noSave: "남겨둔 기록이 없다.",
   emptySlot: "— 비어 있음 —",
-  savePrompt: "어느 자리에 꿈의 한 장면을 기억해 둘까?",
-  saveOverwrite: "이미 기억해 둔 장면이 있다. 덮어쓸까?",
-  saveDone: "꿈의 한 장면을 기억해 두었다.",
-  saveOnlyBed: "꿈의 한 장면은 기숙사 침대에서만 기억해 둘 수 있다.",
-  loadPrompt: "어느 꿈을 다시 꿀까?",
+  savePrompt: "어느 자리에 기록해 둘까?",
+  saveOverwrite: "이미 남겨둔 기록이 있다. 덮어쓸까?",
+  saveDone: "오늘을 기록해 두었다.",
+  saveOnlyBed: "기록은 기숙사 침대에서만 남길 수 있다.",
+  loadPrompt: "어느 기록에서 다시 시작할까?",
 
   yes: "예",
   no: "아니오",
@@ -120,7 +120,7 @@ DATA.texts = {
   cantUseHere: "지금은 쓸 수 없다.",
   unequip: "(벗기)",
   noEquip: "—",
-  playtime: "꿈꾼 시간",
+  playtime: "플레이 시간",
 
   gotItem: "{name} ×{n} 을(를) 얻었다.",
   lostItem: "{name} ×{n} 을(를) 잃었다.",
@@ -130,13 +130,10 @@ DATA.texts = {
   left: "{name} 이(가) 파티에서 빠졌다.",
   partyFull: "파티가 가득 찼다.",
 
-  defeat: "꿈이 잠시 흐려진다…",
+  defeat: "의식이 멀어진다…",
 
-  recordsTitle: "회차 기록",
-  recordLoop: "현재 회차",
+  recordsTitle: "기록",
   recordClear: "클리어",
-  recordMemories: "기억의 조각",
-  unknownMemory: "？？？",
 
   stats: {
     hp: "체력", mp: "주력", focus: "집중",

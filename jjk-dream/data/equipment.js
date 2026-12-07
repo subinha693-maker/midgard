@@ -19,6 +19,6 @@ DATA.equipment = {
   tracksuit:     { name: "체육복", slot: "armor", stats: { def: 6, spd: 6 }, price: 200, desc: "움직이기 편하다." },
 
   // ── 장신구 ──
-  charm_luck:    { name: "행운 부적", slot: "accessory", stats: { luk: 12 }, price: 500, desc: "신사에서 산 부적. 효과는 꿈만큼 확실하다." },
+  charm_luck:    { name: "행운 부적", slot: "accessory", stats: { luk: 12 }, price: 500, desc: "신사에서 산 부적. 효과는 믿는 만큼이다." },
   wristband:     { name: "손목 보호대", slot: "accessory", stats: { atk: 5, def: 5 }, price: 350, desc: "흔한 운동용품." },
 };

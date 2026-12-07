@@ -7,7 +7,7 @@
 // 기숙사 침대 — 여기서만 저장할 수 있다
 DATA.script.dorm_bed = [
   { text: "익숙한 냄새가 나는 침대다." },
-  { choice: ["꿈의 한 장면을 기억해 둔다", "그만둔다"], set: "침대선택", cancel: 2 },
+  { choice: ["오늘을 기록해 둔다", "그만둔다"], set: "침대선택", cancel: 2 },
   { if: "침대선택 == 1", then: [
     { save: true },
   ] },

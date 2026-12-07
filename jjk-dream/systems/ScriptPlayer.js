@@ -32,7 +32,9 @@ const ScriptPlayer = {
 
   // 프롤로그처럼 맵 밖에서 재생 중일 때 맵 화면을 연다
   async startField(mapId, to, dir) {
-    if (!Game.state) { Loader.warn('warp: 아직 OC를 고르지 않았습니다 ({ ocSelect: true } 를 먼저)'); return; }
+    // 아직 OC를 고르기 전(오프닝)이면 임시 상태로: 주인공은 검은 실루엣, 파티 없음
+    if (!Game.state) Game.state = { version: 1, oc: null, pre: true, sprite: 'silhouette', mapId, x: to[0], y: to[1], dir: dir || 'down',
+                                    party: [], inventory: {}, yen: 0, playtime: 0 };
     Object.assign(Game.state, { mapId, x: to[0], y: to[1], dir: dir || 'down' });
     UI.msg.hide();
     await UI.endNarration(300);
@@ -155,11 +157,21 @@ const ScriptPlayer = {
       const to = L.to || (DATA.maps[L.warp] && DATA.maps[L.warp].start) || [1, 1];
       if (!this.onField()) { await this.startField(L.warp, to, L.dir); return; }
       await Field.warp(L.warp, to[0], to[1], L.dir, { fade: L.fade !== false });
+      if (UI.curtain) await UI.endNarration(300);   // 내레이션 검은 막이 남아 있으면 새 맵을 보여 줌
       return;
     }
 
     // ── OC 선택 화면 { ocSelect: true } → 고른 OC로 새 게임 상태를 만들고 '선택OC' 에 1~4
-    if ('ocSelect' in L) { await OCSelectScene.pickFromScript(); return; }
+    if ('ocSelect' in L) {
+      const here = this.onField() && Field.player ? { mapId: Field.mapId, x: Field.player.x, y: Field.player.y, dir: Field.player.dir } : null;
+      await OCSelectScene.pickFromScript();
+      // 맵 위에서 골랐으면: 그 자리에 그대로 서서 고른 OC 도트로 바뀜 (반짝)
+      if (here && Game.state && this.onField()) {
+        Object.assign(Game.state, here);
+        await Field.transform(Game.oc().sprite);
+      }
+      return;
+    }
 
     // ── 효과음 { sound: "이름" } → assets/sounds/이름.ogg (없으면 조용히 넘어감)
     if ('sound' in L) { playSound(L.sound, L.volume); return; }
@@ -220,7 +232,8 @@ const ScriptPlayer = {
 
     // ── 화면 페이드 { fade: "out" | "in", time: 프레임, color: "black" | "white" }
     if ('fade' in L) {
-      if (this.onField()) await Field.fade(L.fade, L.time ?? 30, L.color);
+      // wait: false = 어두워지는 동안 다음 줄(대사 등)로 바로 넘어감
+      if (this.onField()) { const p = Field.fade(L.fade, L.time ?? 30, L.color); if (L.wait !== false) await p; }
       else await UI.offFieldFade(L.fade, L.time ?? 30);
       return;
     }

@@ -40,7 +40,7 @@ DATA.maps.kogen_classroom = {
   events: [
     // 임무 게시판
     { id: "board", at: [10, 1], w: 2, mark: "sign", pages: [ { run: "kogen_board" } ] },
-    // 칠판 (1회차 균열: 날짜가 하루씩 틀려 있다)
+    // 칠판 (균열: 날짜가 하루씩 틀려 있다)
     { id: "whiteboard", at: [6, 2], w: 2, pages: [ { run: "kogen_whiteboard" } ] },
     // 쿠기사키 (노바라)
     { id: "kugisaki", name: "쿠기사키", sprite: "kugisaki", at: [7, 7], dir: "up",

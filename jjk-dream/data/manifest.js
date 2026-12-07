@@ -30,6 +30,7 @@ var DATA_FILES = [
   // 타일·맵
   "data/tilesets.js",
   "data/props.js",
+  "data/maps/dream_void.js",
   "data/maps/test_room.js",
   "data/maps/test_corridor.js",
   "data/maps/test_vx_hall.js",

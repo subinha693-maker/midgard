@@ -6,7 +6,7 @@ class BootScene extends Phaser.Scene {
     Loader.bootDone();
     const W = 816, H = 624;
     const bar = this.add.graphics();
-    const label = this.add.text(W / 2, H / 2 - 30, '꿈을 불러오는 중…', { fontFamily: DATA.config.font, fontSize: '20px', color: '#ffd2e6' }).setOrigin(0.5);
+    const label = this.add.text(W / 2, H / 2 - 30, '이야기를 불러오는 중…', { fontFamily: DATA.config.font, fontSize: '20px', color: '#ffd2e6' }).setOrigin(0.5);
     this.load.on('progress', v => {
       bar.clear(); bar.fillStyle(0x6b2c52); bar.fillRect(W / 2 - 200, H / 2, 400 * v, 10);
       bar.lineStyle(1, 0xd65a8c); bar.strokeRect(W / 2 - 200, H / 2, 400, 10);
@@ -15,6 +15,7 @@ class BootScene extends Phaser.Scene {
 
     // 걷기 도트
     for (const [key, sp] of Object.entries(DATA.sprites || {})) {
+      if (sp.from) continue;   // 다른 도트로 만드는 그림 (create 에서)
       const f = sp.frame || 32;
       this.load.spritesheet('chr_' + key, `assets/characters/${sp.file}.png`, { frameWidth: f, frameHeight: f });
     }
@@ -33,12 +34,32 @@ class BootScene extends Phaser.Scene {
     }
   }
 
+  // sprites.js 에서 from 이 있는 도트: 원래 그림을 한 가지 색으로 칠한 실루엣
+  makeSilhouettes() {
+    for (const [key, sp] of Object.entries(DATA.sprites || {})) {
+      if (!sp.from || !this.textures.exists('chr_' + sp.from)) continue;
+      const src = this.textures.get('chr_' + sp.from).getSourceImage();
+      const cv = document.createElement('canvas');
+      cv.width = src.width; cv.height = src.height;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(src, 0, 0);
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.fillStyle = sp.color || '#000000';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      const f = (DATA.sprites[sp.from].frame) || 32;
+      sp.frame = f;
+      this.textures.addSpriteSheet('chr_' + key, cv, { frameWidth: f, frameHeight: f });
+      this.textures.get('chr_' + key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+  }
+
   create() {
     // 도트 그림은 키워도 또렷하게
     const N = Phaser.Textures.FilterMode.NEAREST;
     this.textures.getTextureKeys().forEach(k => {
       if (k.startsWith('chr_') || k.startsWith('sheet_')) this.textures.get(k).setFilter(N);
     });
+    this.makeSilhouettes();
     this.scene.launch('UI');
     const go = () => {
       if (!UI.ready) { this.time.delayedCall(16, go); return; }

@@ -1,5 +1,5 @@
 // ESC 메뉴: 상태 / 스킬 / 아이템 / 장비 / 저장 / 닫기
-// 그리고 저장·불러오기 슬롯 화면, 회차 기록 화면
+// 그리고 저장·불러오기 슬롯 화면, 기록 화면
 const Menu = {
   open: false,
 
@@ -223,20 +223,13 @@ const Menu = {
     return i < 0 ? 0 : i + 1;
   },
 
-  // ── 회차 기록 (영구 데이터) ──
+  // ── 기록 (영구 데이터): OC별 클리어 횟수만 ──
   async recordsScreen() {
     const T = DATA.texts;
-    const lines = [`${T.recordLoop}: ${Flags.get('회차')}회차`, '', `[${T.recordClear}]`];
+    const lines = [`[${T.recordClear}]`];
     for (const key in DATA.oc) {
       const oc = DATA.oc[key];
       lines.push(`  ${oc.name} (${oc.difficulty})  —  ${Flags.get(oc.clearFlag)}회`);
-    }
-    const mems = Object.entries(DATA.memories || {});
-    const got = mems.filter(([k]) => Flags.get(k)).length;
-    lines.push('', `[${T.recordMemories}]  ${got} / ${mems.length}`);
-    for (const [k, m] of mems) {
-      if (Flags.get(k)) lines.push(`  ◆ ${m.name} — ${m.desc}`);
-      else lines.push(`  ◇ ${T.unknownMemory}`);
     }
     await UI.showText(40, 40, SCREEN_W - 80, SCREEN_H - 80, `${T.recordsTitle}\n\n` + lines.join('\n'), { size: 19, lineSpacing: 4 });
   },

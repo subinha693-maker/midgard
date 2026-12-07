@@ -28,7 +28,7 @@ DATA.maps.mission_roppongi = {
     { prop: "trash_can", at: [1, 13] },
     { prop: "trash_can", at: [2, 6] },
     { prop: "water_cooler", at: [16, 13] },
-    { prop: "sofa_brown", at: [6, 10] },
+    { prop: "sofa_brown", at: [3, 13] },   // [6,10] 은 왼쪽 계단 통로를 막아서 옮김
   ],
   encounter: { troops: ["g3_haikyo", "g3_haikyo2"], steps: [10, 18], if: "임무중 && 진행임무 == \"ch1_m1\"" },
   events: [

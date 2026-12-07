@@ -8,7 +8,7 @@ DATA.guests = {
     level: 12,
     stats: { hp: 1400, mp: 120, atk: 140, mat: 40, def: 90, mdf: 60, spd: 120, luk: 60 },
     skills: ["attack", "divergent_fist", "kokusen", "guest_endure"],
-    desc: "괴력의 1학년. 꿈속의 그는 가끔 날짜를 헷갈린다.",
+    desc: "괴력의 1학년. 가끔 날짜를 헷갈린다.",
   },
   kugisaki: {
     name: "쿠기사키 노바라", sprite: "kugisaki", grade: "1학년", weaponType: "망치·못",
@@ -22,7 +22,7 @@ DATA.guests = {
     level: 12,
     stats: { hp: 1200, mp: 220, atk: 90, mat: 130, def: 75, mdf: 90, spd: 110, luk: 60 },
     skills: ["attack", "gyokuken", "nue", "toad_shield"],
-    desc: "이 꿈의 주인이 연기하는 배역. 식신을 부르는 서포터.",
+    desc: "말수 적은 1학년. 식신을 부르는 서포터.",
   },
   nanami: {
     name: "나나미 켄토", sprite: "nanami", grade: "1급", weaponType: "둔기",

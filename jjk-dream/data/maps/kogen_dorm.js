@@ -35,7 +35,7 @@ DATA.maps.kogen_dorm = {
   events: [
     // 침대: 쉬기(회복 + 다음 날) · 저장
     { id: "bed", at: [1, 2], h: 2, pages: [ { run: "kogen_bed" } ] },
-    // 거울 (3회차부터 다른 얼굴이 스친다)
+    // 거울 (균열을 3개 이상 알아채면 다른 얼굴이 스친다)
     { id: "mirror", at: [11, 2], pages: [ { run: "kogen_mirror" } ] },
     // 달력
     { id: "calendar", at: [4, 1], pages: [ { run: "kogen_calendar" } ] },

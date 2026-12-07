@@ -20,6 +20,7 @@ const Debug = {
       { label: '4급 주령 테스트 전투', desc: 'OC 하나를 시작 레벨로 혼자 세워 4급 주령 무리와 싸워 본다. 끝나면 원래 상태로 돌아감' },
       { label: '임무 바로 시작', desc: 'data/missions.js 의 임무를 게시판 조건과 상관없이 바로 시작' },
       { label: '하루 넘기기', desc: '날짜 +1 (공백기면 공백기 일수도 +1). 서브 임무가 늘어나는지 볼 때' },
+      { label: '맵 길 검사', desc: '모든 맵에서 시작 위치부터 걸어서 닿을 수 없는 이벤트·출구를 찾는다' },
       { label: '닫기', desc: '' },
     ];
     const w = UI.openList({ x: 16, y: 120, w: 300, items, title: '디버그',
@@ -28,7 +29,7 @@ const Debug = {
     try {
       while (true) {
         const i = await w.choose();
-        if (i < 0 || i === 12) break;
+        if (i < 0 || i === 13) break;
         if (i === 0) { playId = await this.pickScene(); if (playId) break; }
         if (i === 1) await this.flagEditor();
         if (i === 2) { if (await this.warpMenu()) break; }
@@ -41,6 +42,7 @@ const Debug = {
         if (i === 9) { testBattle = await this.pickTestBattle(); if (testBattle) break; }
         if (i === 10) { missionId = await this.pickMission(); if (missionId) break; }
         if (i === 11) Day.next();
+        if (i === 12) await this.pathCheckScreen();
       }
     } finally {
       w.close();
@@ -55,6 +57,88 @@ const Debug = {
       try { await Mission.start(missionId, { stop: false, scene: 'debug' }); }
       finally { ScriptPlayer.running = false; Field.refreshEvents(); }
     }
+  },
+
+  // ── 맵 길 검사 ──
+  // 맵마다 들어오는 지점(임무 시작 위치, 다른 맵 포털·장면 warp 의 도착 지점, 맵 start, 새 게임·귀환 위치)에서
+  // 걸어갈 수 있는 칸을 BFS 로 찾고, 닿지 못하는 이벤트·포털을 돌려준다.
+  // 막는 것: 타일 solid, 소품 foot (flat·wall 제외), 항상 있는(show 없는) block 이벤트·도트 이벤트
+  pathCheck() {
+    const C = DATA.config, entries = {};
+    const addEntry = (map, pos, why) => { if (map && pos) (entries[map] = entries[map] || []).push({ pos, why }); };
+    for (const [id, m] of Object.entries(DATA.missions || {})) addEntry(m.map, m.pos || (DATA.maps[m.map] || {}).start, '임무 ' + id);
+    for (const [id, map] of Object.entries(DATA.maps)) {
+      for (const p of map.portals || []) addEntry(p.to, p.pos, id + ' 포털');
+      if (map.start) addEntry(id, map.start, 'start');
+    }
+    const walkScript = (lines, sid) => {
+      for (const L of lines || []) {
+        if (!L || typeof L !== 'object') continue;
+        if (L.warp && L.to) addEntry(L.warp, L.to, '장면 ' + sid);
+        ['then', 'else'].forEach(k => walkScript(L[k], sid));
+        if (L.oc) Object.values(L.oc).forEach(v => walkScript(v, sid));
+      }
+    };
+    for (const [sid, lines] of Object.entries(DATA.script || {})) walkScript(lines, sid);
+    addEntry(C.startMap, C.startPos, '새 게임');
+    if (C.missionReturn) addEntry(C.missionReturn.map, C.missionReturn.pos, '임무 귀환');
+
+    const report = [];
+    for (const [id, map] of Object.entries(DATA.maps)) {
+      const rows = map.ground || [];
+      const H = rows.length, W = Math.max(0, ...rows.map(r => [...r].length));
+      const legend = Object.assign({}, DATA.tilesets[map.tileset] || {}, map.legend || {});
+      const solid = rows.map(r => { const a = [...r]; return Array.from({ length: W }, (_, x) => { const d = legend[a[x]]; return d ? !!d.solid : true; }); });
+      const inMap = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+      for (const p of map.props || []) {
+        const d = DATA.props[p.prop];
+        if (!d || d.flat || d.wall) continue;
+        const [fw, fh] = d.foot || [1, 1];
+        for (let y = p.at[1]; y < p.at[1] + fh; y++) for (let x = p.at[0]; x < p.at[0] + fw; x++) if (inMap(x, y)) solid[y][x] = true;
+      }
+      const cells = ev => { const out = []; for (let k = 0; k < (ev.w || 1); k++) for (let j = 0; j < (ev.h || 1); j++) out.push([ev.at[0] + k, ev.at[1] + j]); return out; };
+      const blocker = ev => (ev.block || (ev.sprite && !ev.through)) && !ev.show;
+      for (const ev of map.events || []) if (ev.at && blocker(ev)) cells(ev).forEach(([x, y]) => { if (inMap(x, y)) solid[y][x] = true; });
+      const portalCell = new Set((map.portals || []).map(p => p.at.join(',')));
+      const starts = entries[id] || [];
+      if (!starts.length) continue;   // 들어올 길이 없는 맵 (테스트 맵 등) 은 건너뜀
+      const seen = Array.from({ length: H }, () => Array(W).fill(false));
+      const q = [];
+      for (const s of starts) { const [x, y] = s.pos; if (inMap(x, y) && !seen[y][x]) { seen[y][x] = true; q.push([x, y]); } }
+      const startBad = starts.filter(s => !inMap(...s.pos) || solid[s.pos[1]][s.pos[0]]);
+      while (q.length) {
+        const [x, y] = q.shift();
+        if (portalCell.has(x + ',' + y) && !(starts.some(s => s.pos[0] === x && s.pos[1] === y))) continue;   // 포털 칸에 들어가면 다른 맵으로 감
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy;
+          if (!inMap(nx, ny) || seen[ny][nx]) continue;
+          if (solid[ny][nx] && !portalCell.has(nx + ',' + ny)) continue;
+          seen[ny][nx] = true; q.push([nx, ny]);
+        }
+      }
+      const near = (x, y) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inMap(x + dx, y + dy) && seen[y + dy][x + dx]);
+      const bad = [];
+      for (const s of startBad) bad.push(`들어오는 지점 [${s.pos}] 이 벽·소품 위 (${s.why})`);
+      for (const ev of map.events || []) {
+        if (!ev.at || ev.trigger === 'auto' || ev.trigger === 'parallel') continue;
+        const cs = cells(ev);
+        const ok = ev.trigger === 'touch' && !blocker(ev)
+          ? cs.some(([x, y]) => inMap(x, y) && seen[y][x])
+          : cs.some(([x, y]) => near(x, y));
+        if (!ok) bad.push(`이벤트 ${ev.id || ev.name || '?'} [${ev.at}]`);
+      }
+      for (const p of map.portals || []) if (!(inMap(...p.at) && seen[p.at[1]][p.at[0]])) bad.push(`출구 → ${p.to} [${p.at}]`);
+      if (bad.length) report.push({ id, name: map.name || id, bad });
+    }
+    return report;
+  },
+
+  async pathCheckScreen() {
+    const r = this.pathCheck();
+    const text = r.length
+      ? '맵 길 검사 — 닿을 수 없는 곳\n\n' + r.map(m => `[${m.name}] ${m.id}\n` + m.bad.map(b => '  · ' + b).join('\n')).join('\n')
+      : '맵 길 검사 — 모든 맵에서 이벤트와 출구에 닿을 수 있습니다.';
+    await UI.showText(40, 40, SCREEN_W - 80, SCREEN_H - 80, text, { size: 17, lineSpacing: 3 });
   },
 
   async pickMission() {

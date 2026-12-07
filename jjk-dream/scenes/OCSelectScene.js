@@ -8,10 +8,14 @@ class OCSelectScene extends Phaser.Scene {
   constructor() { super('OCSelect'); }
 
   // 대사 장면 안의 { ocSelect: true } — 이 화면을 위에 띄우고 고를 때까지 기다린다
-  static pickFromScript() {
+  static async pickFromScript() {
+    // 오프닝의 { fade: "out" } 이 깔아 둔 검은 막이 남아 있으면 OC 선택 화면을 가리므로 먼저 걷는다
+    await UI.endNarration(0);
     return new Promise(resolve => {
       UI.msg.hide();
       UI.scene.scene.launch('OCSelect', { embedded: true, done: resolve });
+      // 장면 목록 순서상 필드가 OC 선택 화면보다 위에 그려지므로, 맵 위에서 고를 때를 위해 맨 위로
+      UI.scene.scene.bringToTop('OCSelect');
       UI.scene.scene.bringToTop('UI');
     });
   }
