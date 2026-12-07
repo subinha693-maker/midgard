@@ -30,6 +30,7 @@ DATA.states = {
   ce_chaos: { name: "주력 혼란", icon: "혼", color: "#ff6ad5", bad: true, turns: 2, seal: ["술식", "영역"] },
   brain:    { name: "뇌 부담", icon: "뇌", color: "#ff5b5b", bad: true, turns: 2, dotPct: 5, confuseChance: 0.3,
               stack: "extend", extendBy: 2 },
+  bleed:    { name: "출혈", icon: "혈", color: "#ff3b3b", bad: true, turns: 3, dotPct: 6 },
   slow:     { name: "속도 저하", icon: "느", color: "#6ab0ff", bad: true, turns: 3, charge: 0.5 },
 
   // ── 이로운 상태 ──
@@ -41,6 +42,7 @@ DATA.states = {
   taunt:      { name: "도발", icon: "도", color: "#ff9a6a", turns: 2, taunt: true },
   rewind:     { name: "되감기", icon: "되", color: "#ffe9a0", until: "nextTurn", nullify: true },
   counter_rewind: { name: "반격 회귀", icon: "반", color: "#ffe9a0", until: "nextTurn", nullify: true, reflect: 1.0 },
+  overtime:   { name: "시간 외 노동", icon: "외", color: "#ffd27a", turns: 3, stats: { atk: 1.3 } },
   endure:     { name: "버티기", icon: "버", color: "#9fd8ff", until: "nextTurn", damageRate: 0.6 },
 
   // ── 영역전개 (스킬 쪽 domain 값으로 걸림) ──

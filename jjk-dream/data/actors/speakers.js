@@ -9,13 +9,15 @@
    ───────────────────────────────────────── */
 DATA.speakers = {
   // 꿈의 주인 / 꿈꾸는 사람
-  "칸야":     { portrait: null,        sprite: "kanya" },
+  "칸야":     { portrait: "kanya",     sprite: "kanya" },
+  "???":      { portrait: "kanya",     sprite: "kanya" },   // 이름이 밝혀지기 전의 칸야
   "메구미":   { portrait: "megumi",    sprite: "megumi" },
   "후시구로": { portrait: "megumi",    sprite: "megumi" },
 
   // 도쿄 고전
   "이타도리": { portrait: "itadori",   sprite: "itadori" },
   "쿠기사키": { portrait: "kugisaki",  sprite: "kugisaki" },
+  "노바라":   { portrait: "kugisaki",  sprite: "kugisaki" },
   "고죠":     { portrait: "gojo",      sprite: "gojo" },
   "마키":     { portrait: "maki",      sprite: "maki" },
   "이누마키": { portrait: "inumaki",   sprite: null },

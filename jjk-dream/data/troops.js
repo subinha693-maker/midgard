@@ -25,11 +25,27 @@ DATA.troops = {
   test_lose:    { name: "지는 전투 시험", enemies: ["cerberus"], mode: "lose", turns: 3, canEscape: false },
   test_survive: { name: "버티기 보스 시험", enemies: ["chimera"], mode: "survive", turns: 5, hpPct: 50, canEscape: false },
 
+  // ── 1장 ──
+  //  tips : 튜토리얼 안내. 아군 차례마다 하나씩 대화창으로 나옴 ("글" 또는 { say: "이름", text: "글" })
+  tutorial: { name: "숲의 벌레 주령", enemies: ["wasp", "wasp"], mode: "normal", canEscape: false,
+    tips: [
+      { say: "고죠", text: "【체술】 기본 공격이야. 주력 소모 없음. 일단 한 대 때려 봐." },
+      { say: "고죠", text: "【술식】 주력을 써서 너만의 기술을. 강하지만 주력이 줄어드니까 아껴 쓰고." },
+      { say: "고죠", text: "【방어】 다음 차례까지 받는 피해가 절반, 주력도 조금 돌아와. 위쪽 순서 막대로 적 차례를 보고 판단해." },
+      { say: "고죠", text: "때리고 맞으면 '집중'이 쌓여. 가득 차면 흑섬이나 영역전개… 그건 나중에~" },
+    ] },
+  g3_haikyo:   { name: "폐건물의 주령들", enemies: ["serpent", "bat_demon"], mode: "normal" },
+  g3_haikyo2:  { name: "폐건물의 주령들", enemies: ["cockatrice", "wasp", "wasp"], mode: "normal" },
+  roppongi_boss: { name: "폐건물의 주령", enemies: ["haikyo_boss"], mode: "normal", canEscape: false, bg: ["#1a1424", "#3a2a3a"] },
+  detention_g3:  { name: "소년원의 주령", enemies: ["fishman", "jellyfish"], mode: "normal" },
+  detention_tokkyu: { name: "특급 주령", enemies: ["tokkyu"], mode: "lose", turns: 3, canEscape: false, bg: ["#2a0a14", "#4a1a24"] },
+  sewer_kaihen:  { name: "개변 인간", enemies: ["kaihen", "kaihen"], mode: "normal" },
+  sewer_kaihen2: { name: "개변 인간 무리", enemies: ["kaihen", "kaihen_big", "kaihen"], mode: "normal" },
+  mahito_boss:   { name: "마히토", enemies: ["mahito"], mode: "survive", turns: 5, hpPct: 50, canEscape: false, bg: ["#101820", "#2a3a48"] },
+  sub_school_g3: { name: "폐교의 3급 주령", enemies: ["serpent", "cockatrice"], mode: "normal", canEscape: false },
+  sub_tunnel:    { name: "터널의 저주", enemies: ["tunnel_curse", "bat_demon"], mode: "normal", canEscape: false },
+  sub_toilet:    { name: "화장실 괴담", enemies: ["toilet_ghost"], mode: "normal", canEscape: false },
+
   // ── 임무용 (data/missions.js · 임무 맵의 encounter) ──
-  m01_boss:  { name: "종을 치는 주령", enemies: ["jellyfish", "serpent", "jellyfish"], mode: "normal", canEscape: false,
-               bg: ["#1c1030", "#3a2440"] },
-  m02_boss:  { name: "종점의 주령", enemies: ["fishman", "cockatrice"], mode: "normal", canEscape: false },
   park_g4:   { name: "공원의 잔챙이", enemies: ["wasp", "bat_demon"], mode: "normal" },
-  park_bench:{ name: "벤치에 들러붙은 주령", enemies: ["jellyfish", "jellyfish"], mode: "normal" },
-  park_g3:   { name: "공원 깊은 곳의 주령", enemies: ["serpent", "bat_demon", "serpent"], mode: "normal", canEscape: false },
 };

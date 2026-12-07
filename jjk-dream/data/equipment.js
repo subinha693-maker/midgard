@@ -10,6 +10,7 @@ DATA.equipment = {
   sword_shirai:  { name: "시라이 가문 검", slot: "weapon", for: ["검"], stats: { atk: 22, spd: 4 }, price: 0, desc: "가문의 문장이 새겨진 검." },
   umbrella_tool: { name: "주구 · 우중객", slot: "weapon", for: ["우산 주구"], stats: { atk: 6, mat: 24 }, price: 0, desc: "주력을 머금은 검은 우산." },
   sword_old:     { name: "녹슨 가보", slot: "weapon", for: ["검"], stats: { atk: 16, def: 6 }, price: 0, desc: "멸문한 가문에 남은 유일한 검." },
+  tool_mizuchi:  { name: "주구 · 물빛 비수", slot: "weapon", stats: { atk: 30, mat: 12, spd: 4 }, price: 2400, desc: "공원 화장실 괴담의 주령이 품고 있던 비수. 누구나 쓸 수 있다." },
   wooden_sword:  { name: "목검", slot: "weapon", for: ["검", "카타나"], stats: { atk: 8 }, price: 100, desc: "체육관에 굴러다니던 목검." },
 
   // ── 교복 ──

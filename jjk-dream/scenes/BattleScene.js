@@ -57,7 +57,12 @@ class BattleScene extends Phaser.Scene {
     list.forEach((b, i) => {
       const [x, y] = slots[i];
       const o = this.objs[b.index + 'e'] = {};
-      if (this.textures.exists('battler_' + b.id)) {
+      const spr = b.def.sprite && spriteInfo(b.def.sprite);
+      if (spr && this.textures.exists(spr.tex)) {
+        // 일러스트가 없는 적은 맵 도트를 크게 (마히토 등)
+        o.img = this.add.image(x, y, spr.tex, spriteFrame(spr, 'down', 1)).setOrigin(0.5, 1);
+        o.img.setScale((b.def.scale || 6) * 32 / spr.frame);
+      } else if (this.textures.exists('battler_' + b.id)) {
         o.img = this.add.image(x, y, 'battler_' + b.id).setOrigin(0.5, 1);
         const maxH = this.side ? (list.length > 2 ? 190 : 250) : (list.length > 2 ? 260 : 320);
         const maxW = this.side ? (list.length > 2 ? 170 : 240) : Math.min(380, 640 / list.length);
@@ -66,6 +71,7 @@ class BattleScene extends Phaser.Scene {
       } else {
         o.img = this.add.rectangle(x, y, 80, 100, 0x553355).setOrigin(0.5, 1);
       }
+      if (b.def.tint && o.img.setTint) o.img.setTint(hexColor(b.def.tint));
       o.img.setDepth(10 + y / 10);
       o.home = [o.img.x, o.img.y];
       o.label = makeText(this, x, y + 2, b.name, { size: 14, color: '#ffd2e6', origin: [0.5, 0] }).setDepth(60);
@@ -160,9 +166,15 @@ class BattleScene extends Phaser.Scene {
         const im = this.add.image(20, 4, o.info.tex, spriteFrame(o.info, 'down', 1)).setOrigin(0.5, 0);
         im.setScale(36 / o.info.frame).setCrop(0, 0, o.info.frame, o.info.frame * 0.95);
         c.add(im);
+      } else if (!b.isAlly && b.def.sprite && spriteInfo(b.def.sprite)) {
+        const si = spriteInfo(b.def.sprite);
+        const im = this.add.image(20, 4, si.tex, spriteFrame(si, 'down', 1)).setOrigin(0.5, 0);
+        im.setScale(36 / si.frame).setCrop(0, 0, si.frame, si.frame * 0.95);
+        c.add(im);
       } else if (this.textures.exists('battler_' + b.id)) {
         const im = this.add.image(20, 23, 'battler_' + b.id);
         im.setScale(36 / Math.max(im.width, im.height));
+        if (b.def.tint) im.setTint(hexColor(b.def.tint));
         c.add(im);
       }
       const nm = b.isAlly ? b.name.split(' ').pop() : b.name;
@@ -215,7 +227,7 @@ class BattleScene extends Phaser.Scene {
       if (!st.skip && actor.alive) {
         let action = null;
         if (st.confused) action = B.confusedAction(actor);
-        else if (actor.isAlly) action = await this.chooseCommand(actor);
+        else if (actor.isAlly) { await this.showTip(); action = await this.chooseCommand(actor); }
         else action = B.enemyAction(actor);
         B.execute(actor, action);
         await this.play(B.takeLog());
@@ -229,6 +241,20 @@ class BattleScene extends Phaser.Scene {
     }
     this.markActive(null);
     await this.end(B.checkEnd() || 2);
+  }
+
+  // 튜토리얼 안내: 무리의 tips 를 아군 차례마다 하나씩 (data/troops.js)
+  async showTip() {
+    const tips = this.battle.troop.tips;
+    if (!tips) return;
+    this.tipIndex = (this.tipIndex || 0) + 1;
+    const t = tips[this.tipIndex - 1];
+    if (!t) return;
+    const msg = typeof t === 'string' ? { text: t } : { name: t.say || '', text: t.text };
+    const sp = DATA.speakers[msg.name];
+    if (sp && sp.portrait && UI.scene.textures.exists('face_' + sp.portrait)) msg.portrait = 'face_' + sp.portrait;
+    await UI.say({ name: msg.name, text: fillText(msg.text), portrait: msg.portrait });
+    UI.msg.hide();
   }
 
   markActive(b) {

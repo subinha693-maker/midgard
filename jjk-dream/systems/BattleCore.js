@@ -185,7 +185,7 @@ class Battle {
   }
 
   // ═════════ 조건 ═════════
-  // "self:hidden"  "target:curse"  "weather:rain"  "hp<50%"  "turn>=3"  "once"  "ally<2"  (&& 로 묶기)
+  // "self:hidden"  "target:curse"  "weather:rain"  "hp<50%"  "target hp<=30%"  "turn>=3"  "once"  "ally<2"  (&& 로 묶기)
   cond(expr, self, target, skillId) {
     if (!expr) return true;
     return String(expr).split('&&').every(part => {
@@ -195,6 +195,7 @@ class Battle {
       if ((m = /^target:(\w+)$/.exec(p))) return !!target && target.has(m[1]);
       if ((m = /^weather:(\w+)$/.exec(p))) return !!this.weather && this.weather.id === m[1];
       if ((m = /^hp\s*(<=|>=|<|>)\s*(\d+)%$/.exec(p))) return this.cmp(self.hp / self.mhp * 100, m[1], +m[2]);
+      if ((m = /^target\s*hp\s*(<=|>=|<|>)\s*(\d+)%$/.exec(p))) return !!target && this.cmp(target.hp / target.mhp * 100, m[1], +m[2]);
       if ((m = /^turn\s*(<=|>=|<|>|==)\s*(\d+)$/.exec(p))) return this.cmp(self.actions + 1, m[1], +m[2]);
       if ((m = /^ally\s*(<=|>=|<|>|==)\s*(\d+)$/.exec(p))) return this.cmp(this.friends(self).length, m[1], +m[2]);
       if (p === 'once') return !self.used[skillId];

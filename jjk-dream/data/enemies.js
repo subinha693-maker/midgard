@@ -16,7 +16,7 @@
    ───────────────────────────────────────── */
 DATA.enemies = {
   wasp: {
-    name: "벌집 주령", grade: "4급",
+    name: "벌레 주령", grade: "4급",
     battler: "wasp", scale: 1.6, y: -40, field: "bee",
     stats: { hp: 90, mp: 10, atk: 14, mat: 5, def: 6, mdf: 4, spd: 32, luk: 10 },
     exp: 8, yen: 30, drops: [ { item: "painkiller", chance: 0.2 } ],
@@ -70,6 +70,59 @@ DATA.enemies = {
     stats: { hp: 1400, mp: 120, atk: 44, mat: 36, def: 28, mdf: 24, spd: 26, luk: 20 },
     exp: 180, yen: 600, drops: [ { item: "talisman", chance: 1.0 } ],
     skills: [ { id: "attack", rate: 2 }, { id: "curse_bite", rate: 1 }, { id: "wing_gust", rate: 3, if: "hp<50%" } ],
+  },
+
+  // ── 1장 (2018년 6~9월) ──
+  //  tint  : 일러스트에 덧입히는 색 (같은 그림을 다른 적으로 쓸 때)
+  //  sprite: 일러스트가 없을 때 data/sprites.js 의 맵 도트를 크게 그려서 씀 (scale = 32px 기준 배율)
+  haikyo_boss: {
+    name: "폐건물의 주령", grade: "2급", boss: true,
+    battler: "chimera", tint: "#b8a0c8", scale: 1.4, y: 0,
+    stats: { hp: 2600, mp: 120, atk: 62, mat: 48, def: 34, mdf: 28, spd: 30, luk: 20 },
+    exp: 420, yen: 1500, drops: [ { item: "bandage", chance: 1.0 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "curse_bite", rate: 2 }, { id: "wing_gust", rate: 3, if: "hp<50%" } ],
+  },
+  tokkyu: {
+    name: "특급 주령", grade: "특급", boss: true,
+    battler: "cerberus", tint: "#ff6a8a", scale: 2.0, y: 10,
+    stats: { hp: 99999, mp: 999, atk: 140, mat: 120, def: 200, mdf: 200, spd: 60, luk: 50 },
+    exp: 0, yen: 0,
+    skills: [ { id: "attack", rate: 2 }, { id: "triple_bite", rate: 2 }, { id: "screech_fear", rate: 1, if: "once" } ],
+  },
+  kaihen: {
+    name: "개변 인간", grade: "3급",
+    battler: "fishman", tint: "#c9b4e8", scale: 1.5, y: 0,
+    stats: { hp: 420, mp: 30, atk: 40, mat: 20, def: 22, mdf: 14, spd: 28, luk: 8 },
+    exp: 45, yen: 120, drops: [ { item: "painkiller", chance: 0.3 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "spear_thrust", rate: 1 } ],
+  },
+  kaihen_big: {
+    name: "부풀어 오른 개변 인간", grade: "2급",
+    battler: "serpent", tint: "#b49ad8", scale: 1.7, y: 20,
+    stats: { hp: 900, mp: 30, atk: 52, mat: 20, def: 26, mdf: 18, spd: 22, luk: 8 },
+    exp: 90, yen: 260, drops: [ { item: "bandage", chance: 0.4 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "curse_bite", rate: 1 } ],
+  },
+  mahito: {
+    name: "마히토", grade: "특급", boss: true,
+    sprite: "mahito", scale: 7, y: 0,
+    stats: { hp: 6000, mp: 400, atk: 70, mat: 90, def: 40, mdf: 50, spd: 46, luk: 40 },
+    exp: 900, yen: 0,
+    skills: [ { id: "attack", rate: 2 }, { id: "idle_transfig", rate: 2 }, { id: "curse_bite", rate: 1 } ],
+  },
+  toilet_ghost: {
+    name: "화장실의 주령", grade: "2급", boss: true,
+    battler: "jellyfish", tint: "#9fe0ff", scale: 2.2, y: -30,
+    stats: { hp: 1800, mp: 200, atk: 40, mat: 60, def: 26, mdf: 34, spd: 32, luk: 20 },
+    exp: 300, yen: 1200,
+    skills: [ { id: "attack", rate: 2 }, { id: "bind_tentacle", rate: 2 }, { id: "screech_fear", rate: 1 } ],
+  },
+  tunnel_curse: {
+    name: "터널의 저주", grade: "3급",
+    battler: "bat_demon", tint: "#8a7a6a", scale: 2.0, y: -40,
+    stats: { hp: 700, mp: 60, atk: 36, mat: 30, def: 20, mdf: 20, spd: 30, luk: 14 },
+    exp: 120, yen: 500, drops: [ { item: "talisman", chance: 0.5 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "screech_fear", rate: 1 } ],
   },
 };
 

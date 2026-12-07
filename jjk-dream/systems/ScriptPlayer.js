@@ -30,6 +30,20 @@ const ScriptPlayer = {
     }
   },
 
+  // 프롤로그처럼 맵 밖에서 재생 중일 때 맵 화면을 연다
+  async startField(mapId, to, dir) {
+    if (!Game.state) { Loader.warn('warp: 아직 OC를 고르지 않았습니다 ({ ocSelect: true } 를 먼저)'); return; }
+    Object.assign(Game.state, { mapId, x: to[0], y: to[1], dir: dir || 'down' });
+    UI.msg.hide();
+    await UI.endNarration(300);
+    const mgr = UI.scene.scene.manager;
+    mgr.getScenes(true).forEach(sc => { if (!['UI', 'Field'].includes(sc.scene.key)) sc.scene.stop(); });
+    if (mgr.isActive('Field')) Field.scene.restart(); else UI.scene.scene.launch('Field');
+    UI.scene.scene.bringToTop('UI');
+    await new Promise(r => { const t = setInterval(() => { if (window.Field && Field.scene.isActive() && Field.player) { clearInterval(t); r(); } }, 50); });
+    await UI.wait(20);
+  },
+
   async exec(lines, run) {
     for (let i = 0; i < lines.length; i++) {
       if (run.stop) return;
@@ -43,11 +57,11 @@ const ScriptPlayer = {
       // 한 줄 조건 { ..., if: "조건" }
       if (L.if !== undefined && !Cond.test(L.if)) continue;
       // 그림이 바뀌는 동작이면 대화창을 닫는다 (대사·선택지·값 바꾸기는 그대로)
-      const keepMsg = ['say', 'text', 'choice', 'set', 'add', 'item', 'yen', 'join', 'leave', 'exp', 'oc']
+      const keepMsg = ['say', 'text', 'choice', 'set', 'add', 'item', 'yen', 'join', 'leave', 'exp', 'oc', 'sound']
         .some(k => k in L);
       if (!keepMsg) UI.msg.hide();
       // 검은 화면 내레이션 뒤에 그림이 바뀌는 동작이 오면 막을 걷는다 (대사·선택지·값 바꾸기·대기는 검은 화면 위에서 그대로)
-      if (!['narrate', 'say', 'text', 'choice', 'set', 'add', 'wait', 'oc'].some(k => k in L) && UI.curtain) await UI.endNarration();
+      if (!['narrate', 'say', 'text', 'choice', 'set', 'add', 'wait', 'oc', 'sound', 'fade', 'jump', 'goto', 'ocSelect', 'warp', 'join', 'leave'].some(k => k in L) && UI.curtain) await UI.endNarration();
       await this.command(L, run);
     }
   },
@@ -82,11 +96,12 @@ const ScriptPlayer = {
 
     // ── 플래그·변수 ──
     if ('set' in L) {
-      if (typeof L.set === 'string') { Flags.set(L.set, true); return; }
-      for (const [k, v] of Object.entries(L.set)) {
+      if (typeof L.set === 'string') Flags.set(L.set, true);
+      else for (const [k, v] of Object.entries(L.set)) {
         if (typeof v === 'string' && /^[+-]\d+$/.test(v)) Flags.add(k, Number(v));
         else Flags.set(k, v);
       }
+      if (this.onField()) Field.refreshEvents();   // 플래그로 나타나는 NPC를 바로 보이게
       return;
     }
     if ('add' in L) {
@@ -112,12 +127,12 @@ const ScriptPlayer = {
     // ── 파티 ──
     if ('join' in L) {
       if (Party.join(L.join) && !L.quiet) UI.toast(fillText(T.joined, { name: Party.name(L.join) }));
-      Field.refreshEvents();
+      if (this.onField()) Field.refreshEvents();
       return;
     }
     if ('leave' in L) {
       if (Party.leave(L.leave) && !L.quiet) UI.toast(fillText(T.left, { name: Party.name(L.leave) }));
-      Field.refreshEvents();
+      if (this.onField()) Field.refreshEvents();
       return;
     }
 
@@ -135,11 +150,19 @@ const ScriptPlayer = {
     }
 
     // ── 맵 이동 { warp: "맵ID", to: [x, y], dir: "down", fade: false }
+    //    맵 밖(프롤로그 검은 화면)에서 쓰면 그 맵에서 게임 화면이 시작된다
     if ('warp' in L) {
       const to = L.to || (DATA.maps[L.warp] && DATA.maps[L.warp].start) || [1, 1];
+      if (!this.onField()) { await this.startField(L.warp, to, L.dir); return; }
       await Field.warp(L.warp, to[0], to[1], L.dir, { fade: L.fade !== false });
       return;
     }
+
+    // ── OC 선택 화면 { ocSelect: true } → 고른 OC로 새 게임 상태를 만들고 '선택OC' 에 1~4
+    if ('ocSelect' in L) { await OCSelectScene.pickFromScript(); return; }
+
+    // ── 효과음 { sound: "이름" } → assets/sounds/이름.ogg (없으면 조용히 넘어감)
+    if ('sound' in L) { playSound(L.sound, L.volume); return; }
 
     // ── 캐릭터 이동 { move: "이름", to: [x, y] } 또는 { move: "이름", route: ["up", "left"] }
     if ('move' in L) {
@@ -196,16 +219,23 @@ const ScriptPlayer = {
     if ('wait' in L) { await (this.onField() ? Field.wait(L.wait) : UI.wait(L.wait)); return; }
 
     // ── 화면 페이드 { fade: "out" | "in", time: 프레임, color: "black" | "white" }
-    if ('fade' in L) { if (this.onField()) await Field.fade(L.fade, L.time ?? 30, L.color); return; }
+    if ('fade' in L) {
+      if (this.onField()) await Field.fade(L.fade, L.time ?? 30, L.color);
+      else await UI.offFieldFade(L.fade, L.time ?? 30);
+      return;
+    }
 
     // ── 화면 흔들림 { shake: 세기, time: 프레임 }
     if ('shake' in L && !this.onField()) { UI.scene.cameras.main.shake((L.time ?? 20) * 16, (L.shake || 5) * 0.002); return; }
     if ('shake' in L) { await Field.shake(L.shake, L.time ?? 20, L.wait !== false); return; }
 
     // ── 다른 장면으로 넘어가기 { jump: "장면ID" }
-    if ('jump' in L) {
-      if (!this.has(L.jump)) { Loader.warn(`jump: 장면 "${L.jump}" 가 없습니다`); run.stop = true; return; }
-      await this.exec(DATA.script[L.jump], run);
+    // { goto: "장면ID" } 도 같음
+    if ('jump' in L || 'goto' in L) {
+      const id = L.jump || L.goto;
+      if (!this.has(id)) { Loader.warn(`jump: 장면 "${id}" 가 없습니다`); run.stop = true; return; }
+      run.scene = id;
+      await this.exec(DATA.script[id], run);
       run.stop = true;
       return;
     }
@@ -243,3 +273,12 @@ const ScriptPlayer = {
     Loader.warn(`장면 "${run.scene}": 모르는 동작 ${JSON.stringify(L)}`);
   },
 };
+
+// 효과음: assets/sounds/<이름>.ogg (또는 .mp3). 파일이 없으면 아무 일도 없음
+function playSound(name, volume = 0.8) {
+  try {
+    const a = new Audio(`assets/sounds/${name}.ogg`);
+    a.volume = volume;
+    a.play().catch(() => { const b = new Audio(`assets/sounds/${name}.mp3`); b.volume = volume; b.play().catch(() => {}); });
+  } catch (e) { /* 소리 없이 진행 */ }
+}

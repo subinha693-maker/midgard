@@ -6,7 +6,10 @@ DATA.config = {
   title: "꿈의 상영",
   subtitle: "유메노 칸야의 극장",
 
-  // 새 게임 시작 위치 (기숙사 내 방)
+  // 새 게임 → 이 장면부터 (data/script). 장면 안에서 OC 선택·맵 시작까지 진행
+  openingScene: "ch1_opening",
+
+  // 오프닝 장면이 맵을 열지 않았을 때의 시작 위치 (기숙사 내 방)
   startMap: "kogen_dorm",
   startPos: [4, 4],
   startDir: "down",
@@ -63,6 +66,7 @@ DATA.texts = {
   ocCardTech: "술식",
   ocCardStart: "시작",
   ocSelectHelp: "←→ 배역 고르기   확인: 결정   취소: 타이틀로",
+  ocSelectHelpScript: "←→ 모습 고르기   확인: 결정",
   narrateSkip: "취소 키: 건너뛰기",
 
   victory: "승리! 경험치 {exp}, {yen}{unit} 을(를) 얻었다.",

@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────
-   임무 맵 · 폐교 (m01, m02 임시)
+   임무 맵 · 고전 근처 폐교 (서브: 폐교의 3급 주령)
    · encounter : 걸을 때 무작위 전투 { troops, steps: [최소, 최대], if }
    · 맨 아래 출구를 밟으면 임무를 포기하고 돌아갈지 묻는다
    ───────────────────────────────────────── */
@@ -35,8 +35,8 @@ DATA.maps.mission_school = {
   events: [
     // 주령의 근원 (임무 목표)
     { id: "boss", name: "근원", at: [7, 3], mark: "curse", block: true,
-      show: "임무중 && (진행임무 == \"m01\" || 진행임무 == \"m02\")",
-      pages: [ { run: "mission_school_boss" } ] },
+      show: "임무중 && 진행임무 == \"sub_school\"",
+      pages: [ { run: "sub_school_boss" } ] },
     // 출구: 포기하고 돌아가기
     { id: "exit", at: [6, 13], w: 3, trigger: "touch", pages: [ { run: "mission_exit" } ] },
   ],

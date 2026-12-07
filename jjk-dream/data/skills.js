@@ -96,7 +96,7 @@ DATA.skills = {
                  desc: "체력이 25% 이하로 떨어질 공격을 받으면 전투당 1회 자동으로 반환원.", learn: { hiro: 1 } },
 
   // ── 게스트 (레벨 고정이라 learn 없음, data/actors/guests.js 의 skills 로 정함) ──
-  divergent_fist: { name: "경발", type: "체술", target: "enemy", formula: "a.atk * 1.4 - b.def", hits: 2,
+  divergent_fist: { name: "다이버전트 주먹", type: "체술", target: "enemy", formula: "a.atk * 1.4 - b.def", hits: 2,
                     desc: "주먹보다 늦게 닿는 주력의 두 번째 충격.", anim: "slash_cyan" },
   guest_endure: { name: "버티기", type: "체술", target: "self", states: [ { id: "endure", to: "self" } ],
                   desc: "다음 턴까지 받는 피해 감소.", anim: "magic_circle" },
@@ -105,7 +105,23 @@ DATA.skills = {
   resonance: { name: "공명", type: "술식", target: "enemy", cost: { mp: 30 }, formula: "a.mat * 3 - b.mdf * 0.5",
                desc: "짚인형에 못을 박아 멀리서 타격.", anim: "claw_red" },
 
+  // 메구미(꿈속 배역) — 식신 소환 서포터
+  gyokuken: { name: "옥견", type: "술식", target: "enemy", cost: { mp: 16 }, formula: "a.mat * 2 - b.def",
+              states: [ { id: "bleed", to: "target", turns: 3 } ], desc: "옥견을 불러 물어뜯게 한다. 출혈.", anim: "claw_red" },
+  nue: { name: "누에", type: "술식", target: "enemy", cost: { mp: 22 }, formula: "a.mat * 2.2 - b.mdf",
+         states: [ { id: "bind", to: "target", chance: 0.4 } ], desc: "날개 달린 식신의 전격. 속박을 걸 때가 있다.", anim: "wind_blades" },
+  toad_shield: { name: "두꺼비", type: "술식", target: "ally", cost: { mp: 14 }, states: [ { id: "guard", to: "target" } ],
+                 desc: "두꺼비가 아군 하나를 감싼다. 다음 차례까지 받는 피해 절반.", anim: "magic_circle" },
+  // 나나미 켄토 — 고화력
+  ratio_73: { name: "7:3", type: "술식", target: "enemy", cost: { mp: 24 }, formula: "a.atk * 3.2 - b.def * 0.5", crit: true,
+              bonus: [ { when: "target hp<=30%", x: 1.5 } ],
+              desc: "대상을 7:3으로 나눈 지점에 약점을 만들어 일격. 언제나 치명타, 적 체력 30% 이하면 더 아프다.", anim: "slash_ice" },
+  overtime: { name: "시간 외 노동", type: "술식", target: "self", cost: { mp: 10 }, perBattle: 1,
+              states: [ { id: "overtime", to: "self", turns: 3 } ], desc: "정시가 지났다. 3턴 동안 체술 ×1.3.", anim: "sparkle_swirl" },
+
   // ── 적 ──
+  idle_transfig: { name: "무위전변", type: "술식", target: "enemy", formula: "a.mat * 2.6",
+                   states: [ { id: "curse", to: "target", chance: 0.7 } ], desc: "영혼의 형태를 만진다. 방어 무시 + 저주.", anim: "vortex_dark" },
   poison_sting:  { name: "독침", type: "체술", target: "enemy", formula: "a.atk * 1.6 - b.def",
                    states: [ { id: "curse", to: "target", chance: 0.5 } ], desc: "저주를 건다.", anim: "claw_red" },
   screech_fear:  { name: "괴성", type: "술식", target: "enemies", formula: "a.mat * 1.0 - b.mdf",

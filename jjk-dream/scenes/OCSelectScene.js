@@ -7,6 +7,17 @@ const DIFF_COLOR = { '쉬움': '#8fe3a0', '보통': '#ffd27a', '어려움': '#ff
 class OCSelectScene extends Phaser.Scene {
   constructor() { super('OCSelect'); }
 
+  // 대사 장면 안의 { ocSelect: true } — 이 화면을 위에 띄우고 고를 때까지 기다린다
+  static pickFromScript() {
+    return new Promise(resolve => {
+      UI.msg.hide();
+      UI.scene.scene.launch('OCSelect', { embedded: true, done: resolve });
+      UI.scene.scene.bringToTop('UI');
+    });
+  }
+
+  init(data) { this.embedded = !!(data && data.embedded); this.onDone = data && data.done; }
+
   create() {
     const W = SCREEN_W, H = SCREEN_H;
     this.keys = Object.keys(DATA.oc);
@@ -134,14 +145,14 @@ class OCSelectScene extends Phaser.Scene {
   }
 
   async run() {
-    if (ScriptPlayer.has('oc_select_intro')) await ScriptPlayer.play('oc_select_intro');
+    if (!this.embedded && ScriptPlayer.has('oc_select_intro')) await ScriptPlayer.play('oc_select_intro');
     await this.dealCards();
     const s = winStyle();
     this.bubble = UI.panel(150, 26, SCREEN_W - 166, 86, '', { size: 19 });
     const tail = this.add.triangle(0, 0, 150, 56, 128, 68, 150, 80, hexColor(s.border)).setOrigin(0).setDepth(30);
     this.tail = tail;
     this.detail = UI.panel(16, 462, SCREEN_W - 32, 124, '', { size: 17, lineSpacing: 5 });
-    this.help = makeText(UI.scene, SCREEN_W / 2, 594, DATA.texts.ocSelectHelp, { size: 14, color: s.disabled, origin: [0.5, 0] }).setDepth(300);
+    this.help = makeText(UI.scene, SCREEN_W / 2, 594, this.embedded ? DATA.texts.ocSelectHelpScript : DATA.texts.ocSelectHelp, { size: 14, color: s.disabled, origin: [0.5, 0] }).setDepth(300);
     this.ui.push(this.bubble, this.detail, this.help);
     this.select(0);
     this.waitPick();
@@ -165,6 +176,7 @@ class OCSelectScene extends Phaser.Scene {
   stopPick() { this.picking = false; UI.pop(this.node); }
 
   async back() {
+    if (this.embedded) { UI.buzz(); return; }   // 대사 장면 안에서는 꼭 골라야 함
     this.stopPick();
     this.cleanup();
     this.cameras.main.fadeOut(300);
@@ -176,6 +188,7 @@ class OCSelectScene extends Phaser.Scene {
     this.stopPick();
     this.detail.setVisible(false); this.help.setVisible(false);
     const ok = await UI.confirm(DATA.texts.ocConfirm);
+    UI.msg.hide();
     if (!ok) { this.detail.setVisible(true); this.help.setVisible(true); this.waitPick(); return; }
 
     const key = this.keys[this.cur];
@@ -190,6 +203,14 @@ class OCSelectScene extends Phaser.Scene {
     await UI.wait(36);
 
     Game.newGame(key);   // 파티 1번 = 고른 OC (시작 레벨·시작 스킬 적용), 변수 '선택OC' = 번호
+    if (this.embedded) {
+      this.cleanup();
+      this.cameras.main.fadeOut(500);
+      await UI.wait(32);
+      this.scene.stop();
+      if (this.onDone) this.onDone(key);
+      return;
+    }
     if (ScriptPlayer.has('oc_select_done')) await ScriptPlayer.play('oc_select_done');
     this.cleanup();
     this.cameras.main.fadeOut(600);

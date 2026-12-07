@@ -59,7 +59,7 @@ DATA.maps.kogen_grounds = {
   events: [
     // 이타도리: 운동장에서 몸을 풀고 있다 (진행·회차에 따라 대사가 바뀜)
     { id: "itadori", name: "이타도리", sprite: "itadori", at: [6, 12], dir: "down",
-      show: "!파티:itadori",
+      show: "거점개방 && !파티:itadori && (!이타도리_사망 || 이타도리_부활)",
       pages: [ { run: "kogen_itadori" } ] },
     // 판다 자리 대신 마키 선배는 수련장에 있음. 운동장 동상
     { id: "statue", at: [9, 7], pages: [ { run: "kogen_statue" } ] },

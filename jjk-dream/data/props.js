@@ -51,5 +51,6 @@ DATA.props = {
   desk_long:     { src: "vxOffice", rect: [64, 320, 64, 32], foot: [2, 1] },
   sofa_brown:    { src: "vxOffice", rect: [0, 320, 64, 32],  foot: [2, 1] },
   rug_round:     { src: "vxOffice", rect: [256, 256, 96, 96], foot: [2, 2], flat: true },
+  mirror:        { src: "vxOffice", rect: [448, 0, 32, 64],  foot: [1, 1] },
   water_cooler:  { src: "vxOffice", rect: [480, 256, 32, 64], foot: [1, 1] },
 };

@@ -112,6 +112,8 @@ const Mission = {
     Flags.set('임무중', true);
     if (m.kind === 'main') { Flags.set('공백기', false); Flags.set('공백기_일수', 0); }
     if (m.briefing) await this.scene(m.briefing, run);
+    // 게스트 합류 (임무가 끝나면 자동으로 빠짐)
+    for (const g of m.guests || []) if (Party.join(g)) UI.toast(fillText(DATA.texts.joined, { name: Party.name(g) }));
     UI.msg.hide();
     const pos = m.pos || DATA.maps[m.map].start || [1, 1];
     await Field.warp(m.map, pos[0], pos[1], m.dir || 'up', { fade: true });
@@ -165,6 +167,8 @@ const Mission = {
 
   async goHome(cur, m, run, afterScene) {
     Game.state.mission = null;
+    // 임무 동안 합류한 게스트는 모두 빠진다 (게스트가 있었던 임무만)
+    if (m.guests || m.dropGuests) Game.state.party = Game.state.party.filter((p, i) => i === 0 || Party.isOC(p.id));
     Flags.set('진행임무', '');
     Flags.set('임무중', false);
     const back = m.returnTo || DATA.config.missionReturn || cur.back;

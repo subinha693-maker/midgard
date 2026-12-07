@@ -36,6 +36,8 @@ DATA.maps.kogen_forest = {
     { at: [9, 0], to: "kogen_grounds", pos: [13, 16], dir: "up" },
   ],
   events: [
+    // 1장 튜토리얼: 고죠가 숲길에서 기다린다 (거점 개방 전까지)
+    { id: "gojo_tut", name: "고죠", sprite: "gojo", at: [9, 8], dir: "left", show: "!거점개방", pages: [ { run: "ch1_tutorial_gojo" } ] },
     { id: "sign", at: [7, 4], mark: "sign", pages: [ { run: "kogen_forest_sign" } ] },
     // 결계 경계: 밟으면 되돌아옴
     { id: "border", at: [10, 15], w: 4, trigger: "touch", pages: [ { run: "kogen_forest_border" } ] },

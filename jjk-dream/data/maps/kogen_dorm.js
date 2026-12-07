@@ -27,20 +27,21 @@ DATA.maps.kogen_dorm = {
     { prop: "rug_small",      at: [3, 6] },
     { prop: "tv",             at: [5, 2] },
     { prop: "vase",           at: [11, 7] },
+    { prop: "mirror",         at: [11, 2] },
   ],
   portals: [
     { at: [6, 8], to: "kogen_grounds", pos: [3, 8], dir: "down" },
   ],
   events: [
-    // 거점 첫 안내 (새 게임 직후 한 번)
-    { id: "intro", trigger: "auto", pages: [ { if: "!거점_안내_봄", run: "kogen_intro" } ] },
     // 침대: 쉬기(회복 + 다음 날) · 저장
     { id: "bed", at: [1, 2], h: 2, pages: [ { run: "kogen_bed" } ] },
+    // 거울 (3회차부터 다른 얼굴이 스친다)
+    { id: "mirror", at: [11, 2], pages: [ { run: "kogen_mirror" } ] },
     // 달력
     { id: "calendar", at: [4, 1], pages: [ { run: "kogen_calendar" } ] },
     // 메구미 (이 꿈의 주인). 임무 전날 밤엔 방에 와 있다
     { id: "megumi", name: "메구미", sprite: "megumi", at: [10, 5], dir: "left",
-      show: "!공백기",
+      show: "거점개방 && !공백기 && !임무중",
       pages: [ { run: "kogen_megumi" } ] },
   ],
 };

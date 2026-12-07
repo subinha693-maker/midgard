@@ -134,6 +134,17 @@ const UI = {
     });
   },
 
+  // 맵 밖(프롤로그)에서의 페이드: 검은 막을 덮거나 걷는다
+  offFieldFade(mode, frames) {
+    const ms = frames * 1000 / 60;
+    if (mode === 'out') {
+      if (!this.curtain || !this.curtain.active)
+        this.curtain = this.scene.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x000000, 1).setOrigin(0).setDepth(190).setAlpha(0);
+      return new Promise(r => this.scene.tweens.add({ targets: this.curtain, alpha: 1, duration: ms, onComplete: r }));
+    }
+    return this.endNarration(ms);
+  },
+
   endNarration(ms = 400) {
     const c = this.curtain; this.curtain = null;
     if (!c || !c.active) return Promise.resolve();

@@ -40,10 +40,15 @@ DATA.maps.kogen_classroom = {
   events: [
     // 임무 게시판
     { id: "board", at: [10, 1], w: 2, mark: "sign", pages: [ { run: "kogen_board" } ] },
-    // 쿠기사키
+    // 칠판 (1회차 균열: 날짜가 하루씩 틀려 있다)
+    { id: "whiteboard", at: [6, 2], w: 2, pages: [ { run: "kogen_whiteboard" } ] },
+    // 쿠기사키 (노바라)
     { id: "kugisaki", name: "쿠기사키", sprite: "kugisaki", at: [7, 7], dir: "up",
       show: "!파티:kugisaki",
       pages: [ { run: "kogen_kugisaki" } ] },
+    // 1장 합류 장면용: 이타도리·메구미 (거점 개방 전)
+    { id: "itadori_join", name: "이타도리", sprite: "itadori", at: [5, 7], dir: "up", show: "!거점개방" },
+    { id: "megumi_join", name: "메구미", sprite: "megumi", at: [9, 7], dir: "up", show: "!거점개방" },
     // 고죠 선생님: 교탁 옆
     { id: "gojo", name: "고죠", sprite: "gojo", at: [9, 2], dir: "down",
       pages: [ { run: "kogen_gojo" } ] },
