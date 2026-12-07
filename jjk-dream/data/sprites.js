@@ -12,14 +12,13 @@
    ───────────────────────────────────────── */
 DATA.sprites = {
   // ── 고를 수 있는 OC (배역) ──
-  satsuki:   { file: "satsuki",   note: "검은 단발 + 높은 깃 검은 교복. 암살형" },
+  satsuki:   { file: "satsuki",   note: "금발 + 붉은 고양이 귀 후드 (사용자 지정)" },
   yoru:      { file: "yoru",      note: "푸른 머리 + 목도리 검사. 속도형" },
   saki:      { file: "saki",      note: "푸른 긴 머리 + 망토, 성인 느낌. 비·날씨" },
   hiro:      { file: "hiro",      note: "갈색 뻗친 머리 + 털 깃. 거친 생존형" },
 
   // ── 꿈의 주인 / 꿈꾸는 사람 ──
-  kanya:     { file: "kanya",
-               note: "보라 긴 머리 + 붉은 머리띠 (사용자 지정). 정면 줄은 원본에서 옆으로 누워 있던 한 칸을 세워 세 칸에 복사함 (원본: assets/source/kanya_before_rotate.png)" },
+  kanya:     { file: "kanya",     note: "보라 긴 머리 + 붉은 머리띠, 걷기 모션 포함 (사용자 지정)" },
   megumi:    { file: "megumi",    frame: 48, note: "검은 뻗친 머리 + 검은 옷 (사용자 지정, 48px 도트)" },
 
   // ── 원작 캐릭터 ──

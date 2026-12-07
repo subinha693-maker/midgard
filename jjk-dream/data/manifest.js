@@ -17,6 +17,7 @@ var DATA_FILES = [
   "data/actors/speakers.js",
   "data/sprites.js",
   "data/skills.js",
+  "data/states.js",
   "data/items.js",
   "data/equipment.js",
   "data/enemies.js",
@@ -28,6 +29,7 @@ var DATA_FILES = [
   "data/props.js",
   "data/maps/test_room.js",
   "data/maps/test_corridor.js",
+  "data/maps/test_vx_hall.js",
 
   // 대사·컷신 (장면 하나 = 파일 하나)
   "data/script/prologue.js",

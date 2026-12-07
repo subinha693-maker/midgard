@@ -1,57 +1,123 @@
 /* ─────────────────────────────────────────
-   스킬 목록 — 이름·설명·소모·쿨다운 (임시)
-   · type : "체술" | "술식" | "흑섬" | "영역" | "패시브"
-   · mp = 주력 소모, focus = 집중 소모, cooldown = 다시 쓰기까지 자기 행동 횟수
-   · effects(실제 효과)는 전투 단계에서 채운다. 지금은 메뉴 표시용.
-   · anim : data/animations.js 의 이펙트 이름
+   스킬 — 전부 데이터. 숫자·설명은 임시이니 마음대로 고치고 F5
+   · type   : "체술" | "술식" | "흑섬" | "영역" | "패시브"   (전투 명령 메뉴가 이걸로 나뉨)
+   · target : "enemy"(적 하나) "enemies"(적 전체) "self"(자신) "ally"(아군 하나) "allies"(아군 전체)
+   · cost   : { mp: 숫자 또는 "all", focus: 숫자, hpPct: 최대 체력의 % }
+   · formula: 피해 공식 (a = 쓰는 쪽, b = 맞는 쪽). 없으면 battle_config 의 기본 공식
+              방어 무시 = b.def 를 빼지 않으면 됨
+   · heal   : 회복량. "30%" = 최대 체력의 30%, 공식도 됨 ("a.mat * 2")
+   · hits   : 몇 번 때리는지 (기본 1)
+   · sureHit: true 면 빗나가지 않음 / crit: true 면 언제나 치명타
+   · bonus  : [{ when: "조건", x: 배율 }]  조건에 맞으면 피해 × 배율
+   · require: 이 조건일 때만 쓸 수 있음
+       조건 쓰는 법:  "self:hidden" (내가 그 상태)  "target:curse" (상대가 그 상태)
+                      "weather:rain" (그 날씨)  "hp<50%" (내 체력이 50% 미만)
+   · states : [{ id: 상태, to: "target"|"self"|"allies"|"enemies", chance: 확률(기본 1), turns: 지속 }]
+              (data/states.js 의 상태 이름)
+   · cleanse: true 면 대상의 해로운 상태를 모두 푼다
+   · gauge  : 맞은 대상의 행동게이지 즉시 증감 (예: -30)  / selfGauge : 내 게이지 증감
+   · weather: { id: "rain", turns: 3 }  전장의 날씨를 바꿈 (하나만 유지, data/config/battle_config.js 의 DATA.weathers)
+   · domain : 영역전개. { state, turns, stackDamage, lastTurnCrit, store, explodeRate, after }
+   · perBattle : 전투당 쓸 수 있는 횟수 / cooldown : 쓴 뒤 자기 행동 몇 번 동안 못 씀
+   · onKill : 이 스킬로 쓰러뜨리면 { focus: 30 }
+   · learn  : 배우는 레벨 { satsuki: 5 }  (OC id → 레벨). 시작 레벨 이하면 처음부터 앎
+   · anim   : data/animations.js 의 이펙트
    ───────────────────────────────────────── */
+const ALL_OC = (lv) => ({ satsuki: lv, yoru: lv, saki: lv, hiro: lv });
+
 DATA.skills = {
   // ── 공통 ──
-  attack:   { name: "공격", type: "체술", mp: 0, desc: "기본 공격.", anim: "slash_cyan" },
-  kokusen:  { name: "흑섬", type: "흑섬", focus: 50, desc: "타격과 주력이 0.000001초 안에 겹치는 순간. 큰 피해.", anim: "burst_fire" },
+  attack:  { name: "공격", type: "체술", target: "enemy", desc: "기본 공격.", anim: "slash_cyan", learn: ALL_OC(1) },
+  kokusen: { name: "흑섬", type: "흑섬", target: "enemy", cost: { focus: 50 }, formula: "a.atk * 5 - b.def", crit: true,
+             desc: "타격과 주력이 0.000001초 안에 겹치는 순간. 언제나 치명타.", anim: "burst_fire", learn: ALL_OC(12) },
 
   // ── 카게 사츠키 : 은기척골 ──
-  ingi_hide:      { name: "은기척골", type: "술식", mp: 12, cooldown: 4, desc: "2턴 은신. 다음 공격 치명타 확정.", anim: "sparkle_swirl" },
-  batto:          { name: "발도", type: "체술", mp: 6, desc: "칼집에서 단숨에 벤다. 은신 중이면 피해 2배.", anim: "slash_green" },
-  anatomy_strike: { name: "해부학 일격", type: "체술", mp: 14, desc: "급소를 노려 방어를 무시한다.", anim: "slash_ice" },
-  masterpiece:    { name: "작품 완성", type: "술식", mp: 40, desc: "은신 중에만. 초고피해, 처치하면 집중 +30.", anim: "claw_red" },
-  domain_muon:    { name: "영역전개 · 무음묵화", type: "영역", mp: "all", focus: 100, desc: "3턴 내내 은신. 벨 때마다 피해 +30% 누적, 마지막 턴 치명타 확정.", anim: "domain_dome" },
-  aesthetic:      { name: "미학", type: "패시브", desc: "치명타를 내면 집중 +10." },
+  ingi_hide: { name: "은기척골", type: "술식", target: "self", cost: { mp: 12 }, cooldown: 4,
+               states: [ { id: "hidden", to: "self", turns: 2 }, { id: "crit_next", to: "self" } ],
+               desc: "2턴 동안 은신(표적 불가). 다음 공격은 치명타 확정.", anim: "sparkle_swirl", learn: { satsuki: 1 } },
+  batto: { name: "발도", type: "체술", target: "enemy", cost: { mp: 6 }, formula: "a.atk * 2.4 - b.def",
+           bonus: [ { when: "self:hidden", x: 2 } ],
+           desc: "칼집에서 단숨에 벤다. 은신 중이면 피해 2배.", anim: "slash_green", learn: { satsuki: 5 } },
+  anatomy_strike: { name: "해부학 일격", type: "체술", target: "enemy", cost: { mp: 14 }, formula: "a.atk * 2.6",
+                    desc: "급소를 노려 방어를 무시한다.", anim: "slash_ice", learn: { satsuki: 10 } },
+  masterpiece: { name: "작품 완성", type: "술식", target: "enemy", cost: { mp: 40 }, require: "self:hidden",
+                 formula: "a.atk * 6 - b.def", onKill: { focus: 30 },
+                 desc: "은신 중에만. 초고피해. 쓰러뜨리면 집중 +30.", anim: "claw_red", learn: { satsuki: 20 } },
+  domain_muon: { name: "영역전개 · 무음묵화", type: "영역", target: "self", cost: { mp: "all", focus: 100 }, perBattle: 1,
+                 domain: { state: "domain_muon", turns: 3, stackDamage: 0.3, lastTurnCrit: true },
+                 desc: "3턴 내내 은신. 벨 때마다 피해 +30% 누적, 마지막 턴 치명타 확정.", anim: "domain_dome", learn: { satsuki: 40 } },
+  aesthetic: { name: "미학", type: "패시브", passive: { onCritFocus: 10 },
+               desc: "치명타를 내면 집중 +10.", learn: { satsuki: 1 } },
 
   // ── 시라이 요루 : 시생연련 ──
-  time_sense:   { name: "시간 인식", type: "술식", mp: 10, desc: "3턴 동안 회피·명중 대폭 상승.", anim: "sparkle_swirl" },
-  accel:        { name: "가속", type: "술식", mp: 18, desc: "3턴 동안 행동 게이지 2배. 끝나면 뇌 부담.", anim: "sparkle_swirl" },
-  result_first: { name: "결과선행 베기", type: "체술", mp: 16, desc: "회피할 수 없고 항상 먼저 닿는 베기.", anim: "slash_ice" },
-  space_cut:    { name: "공간 베기", type: "술식", mp: 45, desc: "적 전체, 방어 무시. 체력 10% 소모 + 뇌 부담.", anim: "wind_blades" },
-  domain_shiku: { name: "영역전개 · 시공단절", type: "영역", mp: "all", focus: 100, desc: "3턴 동안 준 피해를 쌓았다가 끝날 때 적 전체에 ×1.5로 폭발. 끝나면 큰 뇌 부담.", anim: "domain_dome" },
+  time_sense: { name: "시간 인식", type: "술식", target: "self", cost: { mp: 10 },
+                states: [ { id: "time_sense", to: "self", turns: 3 } ],
+                desc: "3턴 동안 회피·명중 대폭 상승.", anim: "sparkle_swirl", learn: { yoru: 1 } },
+  accel: { name: "가속", type: "술식", target: "self", cost: { mp: 18 },
+           states: [ { id: "accel", to: "self", turns: 3 } ],
+           desc: "3턴 동안 행동게이지 충전 ×2. 끝나면 뇌 부담.", anim: "sparkle_swirl", learn: { yoru: 5 } },
+  result_first: { name: "결과선행 베기", type: "체술", target: "enemy", cost: { mp: 16 }, formula: "a.atk * 2.6 - b.def",
+                  sureHit: true, gauge: -30,
+                  desc: "회피할 수 없는 베기. 맞은 적의 행동게이지 -30.", anim: "slash_ice", learn: { yoru: 10 } },
+  space_cut: { name: "공간 베기", type: "술식", target: "enemies", cost: { mp: 45, hpPct: 10 }, formula: "a.atk * 2.2 + a.mat",
+               states: [ { id: "brain", to: "self", turns: 2 } ],
+               desc: "적 전체, 방어 무시. 체력 10% 소모 + 뇌 부담.", anim: "wind_blades", learn: { yoru: 25 } },
+  domain_shiku: { name: "영역전개 · 시공단절", type: "영역", target: "self", cost: { mp: "all", focus: 100 }, perBattle: 1,
+                  domain: { state: "domain_shiku", turns: 3, store: true, explodeRate: 1.5, after: { state: "brain", turns: 4 } },
+                  desc: "3턴 동안 준 피해를 쌓았다가 끝날 때 적 전체에 ×1.5로 폭발. 끝나면 큰 뇌 부담.", anim: "domain_dome", learn: { yoru: 40 } },
 
-  // ── 니시우에 사키 : 천심우 ──
-  rain:      { name: "천심우 · 비", type: "술식", mp: 16, desc: "3턴 동안 비. 아군 매 턴 소량 회복.", anim: "sparkle_swirl" },
-  fog:       { name: "천심우 · 안개", type: "술식", mp: 16, desc: "3턴 동안 안개. 아군 회피 상승.", anim: "sparkle_swirl" },
-  lightning: { name: "천심우 · 낙뢰", type: "술식", mp: 24, desc: "단일 고피해. 비가 오면 1.5배.", anim: "burst_fire" },
-  flood:     { name: "천심우 · 홍수", type: "술식", mp: 38, desc: "적 전체 피해 + 속도 저하.", anim: "wind_blades" },
-  typhoon:   { name: "천심우 · 태풍", type: "술식", mp: 60, desc: "적 전체 큰 피해. 전투당 1회.", anim: "tornado" },
+  // ── 니시우에 사키 : 천심우 (날씨는 하나만 유지) ──
+  rain: { name: "천심우 · 비", type: "술식", target: "self", cost: { mp: 16 }, weather: { id: "rain", turns: 3 },
+          desc: "3턴 동안 비. 아군이 자기 턴마다 체력 5% 회복.", anim: "sparkle_swirl", learn: { saki: 1 } },
+  fog: { name: "천심우 · 안개", type: "술식", target: "self", cost: { mp: 16 }, weather: { id: "fog", turns: 3 },
+         desc: "3턴 동안 안개. 아군 회피 상승.", anim: "sparkle_swirl", learn: { saki: 3 } },
+  lightning: { name: "천심우 · 낙뢰", type: "술식", target: "enemy", cost: { mp: 24 }, formula: "a.mat * 3.2 - b.mdf",
+               bonus: [ { when: "weather:rain", x: 1.5 } ],
+               desc: "단일 고피해. 비가 오면 1.5배.", anim: "burst_fire", learn: { saki: 8 } },
+  flood: { name: "천심우 · 홍수", type: "술식", target: "enemies", cost: { mp: 38 }, formula: "a.mat * 2.2 - b.mdf",
+           states: [ { id: "slow", to: "target", turns: 3 } ],
+           desc: "적 전체 피해 + 행동게이지 충전 ×0.5 (3턴).", anim: "wind_blades", learn: { saki: 18 } },
+  typhoon: { name: "천심우 · 태풍", type: "술식", target: "enemies", cost: { mp: 60 }, formula: "a.mat * 4 - b.mdf", perBattle: 1,
+             desc: "적 전체 큰 피해. 전투당 1회.", anim: "tornado", learn: { saki: 25 } },
 
   // ── 나카무라 히로 : 반환원 ──
-  rewind_guard:   { name: "반환원", type: "술식", mp: 14, cooldown: 5, desc: "이번 턴에 받는 피해와 상태이상을 없던 일로.", anim: "magic_circle" },
-  taunt:          { name: "도발", type: "체술", mp: 6, desc: "2턴 동안 적의 공격을 끌어온다.", anim: "magic_circle" },
-  retrace:        { name: "되짚기", type: "술식", mp: 22, desc: "체력 30% 회복 + 해로운 상태 해제.", anim: "magic_circle" },
-  counter_rewind: { name: "반격 회귀", type: "술식", mp: 30, desc: "되감는 동안 맞으면 그 피해만큼 돌려준다.", anim: "magic_circle" },
-  auto_rewind:    { name: "생존 본능", type: "패시브", desc: "체력 25% 이하가 되면 전투당 1회 자동으로 반환원." },
+  rewind_guard: { name: "반환원", type: "술식", target: "self", cost: { mp: 14 }, cooldown: 5,
+                  states: [ { id: "rewind", to: "self" } ],
+                  desc: "다음 내 턴까지 받는 피해와 상태이상을 없던 일로.", anim: "magic_circle", learn: { hiro: 1 } },
+  taunt: { name: "도발", type: "체술", target: "self", cost: { mp: 6 },
+           states: [ { id: "taunt", to: "self", turns: 2 } ],
+           desc: "2턴 동안 적이 히로만 노린다.", anim: "magic_circle", learn: { hiro: 5 } },
+  retrace: { name: "되짚기", type: "술식", target: "self", cost: { mp: 22 }, heal: "30%", cleanse: true,
+             desc: "체력 30% 회복 + 해로운 상태 해제.", anim: "magic_circle", learn: { hiro: 10 } },
+  counter_rewind: { name: "반격 회귀", type: "술식", target: "self", cost: { mp: 30 }, cooldown: 4,
+                    states: [ { id: "counter_rewind", to: "self" } ],
+                    desc: "다음 내 턴까지 피해를 없던 일로 하고, 그만큼 공격자에게 돌려준다.", anim: "magic_circle", learn: { hiro: 20 } },
+  auto_rewind: { name: "생존 본능", type: "패시브", passive: { lowHpPct: 25, lowHpState: "rewind" },
+                 desc: "체력이 25% 이하로 떨어질 공격을 받으면 전투당 1회 자동으로 반환원.", learn: { hiro: 1 } },
 
-  // ── 게스트 ──
-  divergent_fist: { name: "경발", type: "체술", mp: 0, desc: "주먹보다 늦게 닿는 주력의 두 번째 충격.", anim: "slash_cyan" },
-  guest_endure:   { name: "버티기", type: "체술", mp: 0, desc: "1턴 동안 받는 피해 감소.", anim: "magic_circle" },
-  hairpin:        { name: "추침", type: "술식", mp: 20, desc: "박아 둔 못을 터뜨린다. 적 전체.", anim: "burst_fire" },
-  resonance:      { name: "공명", type: "술식", mp: 30, desc: "짚인형에 못을 박아 멀리서 타격.", anim: "claw_red" },
+  // ── 게스트 (레벨 고정이라 learn 없음, data/actors/guests.js 의 skills 로 정함) ──
+  divergent_fist: { name: "경발", type: "체술", target: "enemy", formula: "a.atk * 1.4 - b.def", hits: 2,
+                    desc: "주먹보다 늦게 닿는 주력의 두 번째 충격.", anim: "slash_cyan" },
+  guest_endure: { name: "버티기", type: "체술", target: "self", states: [ { id: "endure", to: "self" } ],
+                  desc: "다음 턴까지 받는 피해 감소.", anim: "magic_circle" },
+  hairpin: { name: "추침", type: "술식", target: "enemies", cost: { mp: 20 }, formula: "a.mat * 1.8 - b.mdf",
+             desc: "박아 둔 못을 터뜨린다. 적 전체.", anim: "burst_fire" },
+  resonance: { name: "공명", type: "술식", target: "enemy", cost: { mp: 30 }, formula: "a.mat * 3 - b.mdf * 0.5",
+               desc: "짚인형에 못을 박아 멀리서 타격.", anim: "claw_red" },
 
   // ── 적 ──
-  poison_sting:  { name: "독침", type: "체술", desc: "저주를 건다.", anim: "claw_red" },
-  screech_fear:  { name: "괴성", type: "술식", desc: "공포를 건다.", anim: "vortex_dark" },
-  bind_tentacle: { name: "촉수 휘감기", type: "체술", desc: "속박을 건다.", anim: "claw_red" },
-  curse_bite:    { name: "저주 물기", type: "체술", desc: "저주를 건다.", anim: "claw_red" },
-  petrify_gaze:  { name: "굳히는 눈", type: "술식", desc: "속박을 건다.", anim: "vortex_dark" },
-  spear_thrust:  { name: "작살 찌르기", type: "체술", desc: "강한 찌르기.", anim: "slash_ice" },
-  triple_bite:   { name: "세 번 물기", type: "체술", desc: "세 번 연속 공격.", anim: "claw_red" },
-  wing_gust:     { name: "날개 돌풍", type: "술식", desc: "아군 전체 피해.", anim: "wind_blades" },
+  poison_sting:  { name: "독침", type: "체술", target: "enemy", formula: "a.atk * 1.6 - b.def",
+                   states: [ { id: "curse", to: "target", chance: 0.5 } ], desc: "저주를 건다.", anim: "claw_red" },
+  screech_fear:  { name: "괴성", type: "술식", target: "enemies", formula: "a.mat * 1.0 - b.mdf",
+                   states: [ { id: "fear", to: "target", chance: 0.4 } ], desc: "아군 전체에 공포.", anim: "vortex_dark" },
+  bind_tentacle: { name: "촉수 휘감기", type: "체술", target: "enemy", formula: "a.atk * 1.5 - b.def",
+                   states: [ { id: "bind", to: "target", chance: 0.5 } ], desc: "속박을 건다.", anim: "claw_red" },
+  curse_bite:    { name: "저주 물기", type: "체술", target: "enemy", formula: "a.atk * 2.2 - b.def",
+                   states: [ { id: "curse", to: "target", chance: 0.6 } ], desc: "저주를 건다.", anim: "claw_red" },
+  petrify_gaze:  { name: "굳히는 눈", type: "술식", target: "enemy", formula: "a.mat * 1.4 - b.mdf",
+                   states: [ { id: "bind", to: "target", chance: 0.4 }, { id: "ce_chaos", to: "target", chance: 0.3 } ],
+                   desc: "속박이나 주력 혼란을 건다.", anim: "vortex_dark" },
+  spear_thrust:  { name: "작살 찌르기", type: "체술", target: "enemy", formula: "a.atk * 3 - b.def", desc: "강한 찌르기.", anim: "slash_ice" },
+  triple_bite:   { name: "세 번 물기", type: "체술", target: "enemy", formula: "a.atk * 1.3 - b.def", hits: 3, desc: "세 번 연속 공격.", anim: "claw_red" },
+  wing_gust:     { name: "날개 돌풍", type: "술식", target: "enemies", formula: "a.mat * 2 - b.mdf", desc: "아군 전체 피해.", anim: "wind_blades" },
 };

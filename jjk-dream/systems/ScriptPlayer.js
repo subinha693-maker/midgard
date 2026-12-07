@@ -52,23 +52,6 @@ const ScriptPlayer = {
     }
   },
 
-  // 전투 승리 보상: 무리(troops)에 exp·yen 이 있으면 그 값, 없으면 적들(enemies)의 합
-  async battleReward(battle) {
-    const T = DATA.texts;
-    const troop = typeof battle === 'string' ? DATA.troops[battle] : null;
-    const ids = troop ? troop.enemies : (Array.isArray(battle) ? battle : []);
-    const foes = ids.map(id => DATA.enemies[id]).filter(Boolean);
-    const exp = troop && troop.exp !== undefined ? troop.exp : foes.reduce((a, e) => a + (e.exp || 0), 0);
-    const yen = troop && troop.yen !== undefined ? troop.yen : foes.reduce((a, e) => a + (e.yen || 0), 0);
-    const drops = [];
-    for (const e of foes) for (const d of (e.drops || [])) if (Math.random() < (d.chance ?? 1)) drops.push(d.item);
-    const lines = [fillText(T.victory, { exp, yen, unit: T.currency })];
-    if (yen) Inv.addYen(yen);
-    for (const id of drops) { Inv.add(id, 1); lines.push(fillText(T.gotItem, { name: Inv.name(id), n: 1 })); }
-    await UI.say({ text: lines.join('\n') });
-    await Party.announce(Party.giveExp(exp));
-  },
-
   async command(L, run) {
     const T = DATA.texts;
 
@@ -142,8 +125,9 @@ const ScriptPlayer = {
     if ('battle' in L) {
       const result = await Field.runBattle(L.battle, L);
       Flags.set(DATA.config.battleResultVar, result);
-      if (result === 1 && L.reward !== false) await this.battleReward(L.battle);
-      if (result === 2 && L.lose !== 'continue') {
+      const tr = typeof L.battle === 'string' ? DATA.troops[L.battle] : null;
+      // 지는 전투(mode "lose")나 lose: "continue" 면 전멸해도 게임오버 없이 다음 줄로
+      if (result === 2 && L.lose !== 'continue' && !(tr && tr.mode === 'lose')) {
         run.stop = true;
         await Field.defeat();
       }

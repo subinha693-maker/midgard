@@ -17,6 +17,7 @@ DATA.maps.test_corridor = {
   ],
   props: [
     { prop: "door",        at: [3, 1] },
+    { prop: "door",        at: [19, 1] },
     { prop: "window",      at: [6, 1] },
     { prop: "window",      at: [16, 1] },
     { prop: "window",      at: [21, 1] },
@@ -27,6 +28,7 @@ DATA.maps.test_corridor = {
   ],
   portals: [
     { at: [3, 1], to: "test_room", pos: [6, 2], dir: "down" },
+    { at: [19, 1], to: "test_vx_hall", pos: [7, 9], dir: "up" },
   ],
   events: [
     { id: "itadori", name: "이타도리", sprite: "itadori", at: [8, 4], dir: "down",

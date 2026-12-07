@@ -51,26 +51,48 @@ class FieldScene extends Phaser.Scene {
     if (!DATA.tilesets[map.tileset]) Loader.warn(`맵 ${id}: tileset "${map.tileset}" 가 data/tilesets.js 에 없습니다`);
 
     // 바닥·벽 → 한 장의 그림으로 굽기
+    // 칸마다 그릴 층(tile 이 배열이면 여러 층)을 먼저 모은 뒤 그린다.
+    // 자동 이음 타일(VX A2·A4)은 이웃 칸에 같은 타일이 있는지 보고 모양을 고르기 때문.
     const rt = this.add.renderTexture(0, 0, W * TILE, H * TILE).setOrigin(0).setDepth(-100);
-    this.mapObjs.push(rt);
+    const overRt = this.add.renderTexture(0, 0, W * TILE, H * TILE).setOrigin(0).setDepth(900000);
+    this.mapObjs.push(rt, overRt);
     this.solid = [];
     const unknown = new Set();
+    const expand = (v, depth = 0) => {
+      const list = v === undefined ? [] : Array.isArray(v) ? v : [v];
+      const out = [];
+      for (const t of list) {
+        // 한 글자면 이름표의 다른 글자를 가리킴 (예: [".", "vxB:12,9"] = 바닥 위에 기둥)
+        if ([...t].length === 1 && legend[t] && depth < 4) out.push(...expand(legend[t].tile, depth + 1));
+        else out.push(t);
+      }
+      return out;
+    };
+    const grid = [];
     for (let y = 0; y < H; y++) {
       const row = typeof rows[y] === 'string' ? [...rows[y]] : rows[y];
+      grid.push([]);
       this.solid.push([]);
       for (let x = 0; x < W; x++) {
         const c = row[x];
         const def = legend[c];
-        if (!def) {
-          if (c !== undefined) unknown.add(c);
-          rt.fill(0xff00ff, 1, x * TILE, y * TILE, TILE, TILE);
-          this.solid[y].push(true);
-          continue;
-        }
-        this.solid[y].push(!!def.solid);
-        if (def.color) rt.fill(hexColor(def.color), 1, x * TILE, y * TILE, TILE, TILE);
-        if (def.tile) this.drawTile(rt, def.tile, x * TILE, y * TILE);
+        if (!def && c !== undefined) unknown.add(c);
+        grid[y].push(def ? { def, layers: expand(def.tile), over: expand(def.over) } : null);
+        this.solid[y].push(def ? !!def.solid : true);
       }
+    }
+    const sameAt = (x, y, ref, key) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return true;   // 맵 밖은 이어진 것으로
+      const g = grid[y][x];
+      return !!g && g[key].includes(ref);
+    };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const g = grid[y][x];
+      const px = x * TILE, py = y * TILE;
+      if (!g) { rt.fill(0xff00ff, 1, px, py, TILE, TILE); continue; }
+      if (g.def.color) rt.fill(hexColor(g.def.color), 1, px, py, TILE, TILE);
+      for (const ref of g.layers) this.drawTile(rt, ref, px, py, (dx, dy) => sameAt(x + dx, y + dy, ref, 'layers'));
+      for (const ref of g.over) this.drawTile(overRt, ref, px, py, (dx, dy) => sameAt(x + dx, y + dy, ref, 'over'));
     }
     if (unknown.size) Loader.warn(`맵 ${id}: tileset 에 없는 글자 ${[...unknown].map(c => `"${c}"`).join(' ')} (분홍 칸)`);
 
@@ -98,18 +120,53 @@ class FieldScene extends Phaser.Scene {
     if (this.player.sprite) cam.startFollow(this.player.sprite, true, 1, 1, 0, TILE / 2);
   }
 
-  // "시트:열,행" 타일 하나를 그림에 찍기
-  drawTile(rt, ref, px, py) {
+  // "시트:열,행" 타일 하나를 그림에 찍기. 원본 크기가 48이 아니면 48로 키움 (32 → 1.5배)
+  // same(dx, dy): 이웃 칸에 같은 타일이 있는지 (자동 이음 타일만 씀)
+  drawTile(rt, ref, px, py, same) {
     const m = /^(\w+):(\d+),(\d+)$/.exec(ref);
     if (!m) { Loader.warn(`타일 지정 "${ref}" 형식이 틀렸습니다 (예: "rb:12,13")`); return; }
     const [, sheet, col, row] = m;
     const s = DATA.sheets[sheet];
     if (!s || !this.textures.exists('sheet_' + sheet)) { Loader.warn(`타일 시트 "${sheet}" 가 없습니다`); return; }
+    if (s.type === 'A2' || s.type === 'A4') { this.drawAutoTile(rt, sheet, s, +col, +row, px, py, same || (() => true)); return; }
     const tex = this.textures.get('sheet_' + sheet);
     const name = `t${col},${row}`;
     if (!tex.has(name)) tex.add(name, 0, col * s.size, row * s.size, s.size, s.size);
     this.stamp.setTexture('sheet_' + sheet, name).setScale(TILE / s.size);
     rt.draw(this.stamp, px, py);
+  }
+
+  // 쯔꾸르 VX Ace 자동 이음 타일. 한 칸을 네 조각(왼위·오위·왼아래·오아래)으로 나눠
+  // 조각마다 이웃(가로·세로·대각선)을 보고 모서리/가장자리/가운데/안쪽 모서리 조각을 골라 붙인다.
+  //  · A2 (바닥·땅): 타일 하나 = 2×3칸 덩어리. 윗줄 오른쪽 = 안쪽 모서리, 아래 2×2 = 테두리 묶음
+  //  · A4 (벽): 짝수 행 = 벽 윗면(A2와 같은 모양), 홀수 행 = 벽 옆면(2×2, 안쪽 모서리 없음)
+  drawAutoTile(rt, sheet, s, col, row, px, py, same) {
+    const S = s.size, q = S / 2, sc = TILE / S;
+    const bx = col * 2 * S;
+    let by, wall = false;
+    if (s.type === 'A2') by = row * 3 * S;
+    else { by = Math.floor(row / 2) * 5 * S + (row % 2 ? 3 * S : 0); wall = row % 2 === 1; }
+    const tex = this.textures.get('sheet_' + sheet);
+    const parts = [
+      [0, 0, same(-1, 0), same(0, -1), same(-1, -1), true, true],
+      [1, 0, same(1, 0), same(0, -1), same(1, -1), false, true],
+      [0, 1, same(-1, 0), same(0, 1), same(-1, 1), true, false],
+      [1, 1, same(1, 0), same(0, 1), same(1, 1), false, false],
+    ];
+    for (const [qx, qy, h, v, diag, left, top] of parts) {
+      let sx, sy;
+      if (!wall && h && v && !diag) {          // 안쪽 모서리
+        sx = bx + S + (left ? 0 : q); sy = by + (top ? 0 : q);
+      } else {
+        const c = left ? (h ? 2 : 0) : (h ? 1 : 3);
+        const r = top ? (v ? 2 : 0) : (v ? 1 : 3);
+        sx = bx + c * q; sy = by + (wall ? 0 : S) + r * q;
+      }
+      const name = `q${sx},${sy}`;
+      if (!tex.has(name)) tex.add(name, 0, sx, sy, q, q);
+      this.stamp.setTexture('sheet_' + sheet, name).setScale(sc);
+      rt.draw(this.stamp, px + qx * q * sc, py + qy * q * sc);
+    }
   }
 
   placeProp(p) {
@@ -188,7 +245,7 @@ class FieldScene extends Phaser.Scene {
   findOpenTile(map) {
     const rows = map.ground;
     for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) {
-      const d = (DATA.tilesets[map.tileset] || {})[rows[y][x]];
+      const d = Object.assign({}, DATA.tilesets[map.tileset] || {}, map.legend || {})[rows[y][x]];
       if (d && !d.solid) return [x, y];
     }
     return [1, 1];

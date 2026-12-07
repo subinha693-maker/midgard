@@ -7,7 +7,12 @@
    · field   : 맵에서 돌아다니는 도트       assets/enemies/field/<이름>.png
    · stats   : hp=체력 mp=주력 atk=체술 mat=주력 출력 def=육체 강도
                mdf=주력 방어 spd=속도 luk=운
-   · skills  : data/skills.js 의 스킬 ID.  rate = 고를 확률 가중치
+   · grade   : 등급 (표시용, 디버그 테스트 전투에서 "4급" 무리를 고를 때 씀)
+   · skills  : 행동 패턴. [{ id: 스킬ID, rate: 가중치, if: "조건" }]
+               조건에 맞는 것들 중에서 rate 비율로 무작위로 고름
+               조건: "hp<50%" (자기 체력)  "turn>=3" (자기 행동 횟수)  "once" (전투당 한 번)
+                     "ally<2" (살아 있는 같은 편 수)  — 여러 개는 && 로
+   · exp, yen: 쓰러뜨리면 주는 경험치·엔 / drops: [{ item, chance }] 떨어뜨리는 아이템과 확률
    ───────────────────────────────────────── */
 DATA.enemies = {
   wasp: {
@@ -15,14 +20,14 @@ DATA.enemies = {
     battler: "wasp", scale: 1.6, y: -40, field: "bee",
     stats: { hp: 90, mp: 10, atk: 14, mat: 5, def: 6, mdf: 4, spd: 32, luk: 10 },
     exp: 8, yen: 30, drops: [ { item: "painkiller", chance: 0.2 } ],
-    skills: [ { id: "attack", rate: 3 }, { id: "poison_sting", rate: 1 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "poison_sting", rate: 2, if: "turn>=2" } ],
   },
   bat_demon: {
     name: "박쥐 주령", grade: "4급",
     battler: "bat_demon", scale: 1.8, y: -50, field: "gargoyle",
     stats: { hp: 120, mp: 20, atk: 16, mat: 10, def: 8, mdf: 8, spd: 28, luk: 12 },
     exp: 12, yen: 40, drops: [ { item: "bandage", chance: 0.25 } ],
-    skills: [ { id: "attack", rate: 3 }, { id: "screech_fear", rate: 1 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "screech_fear", rate: 2, if: "once" } ],
   },
   jellyfish: {
     name: "부유 해파리 주령", grade: "4급",
@@ -64,7 +69,7 @@ DATA.enemies = {
     battler: "chimera", scale: 1.4, y: 0, field: "dragon_red",
     stats: { hp: 1400, mp: 120, atk: 44, mat: 36, def: 28, mdf: 24, spd: 26, luk: 20 },
     exp: 180, yen: 600, drops: [ { item: "talisman", chance: 1.0 } ],
-    skills: [ { id: "attack", rate: 2 }, { id: "curse_bite", rate: 1 }, { id: "wing_gust", rate: 1 } ],
+    skills: [ { id: "attack", rate: 2 }, { id: "curse_bite", rate: 1 }, { id: "wing_gust", rate: 3, if: "hp<50%" } ],
   },
 };
 

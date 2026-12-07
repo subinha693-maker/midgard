@@ -88,10 +88,21 @@ const Party = {
     return s;
   },
 
+  // OC가 배우는 스킬 [[레벨, 스킬ID], …] — data/skills.js 의 learn: { ocId: 레벨 }
+  learnList(id) {
+    const out = [];
+    for (const [sid, sk] of Object.entries(DATA.skills || {})) {
+      if (sk.learn && sk.learn[id] !== undefined) out.push([sk.learn[id], sid]);
+    }
+    const d = this.def(id);
+    for (const e of (d && d.learn) || []) out.push(e);    // 예전 형식 (oc.js 의 learn) 도 받아 줌
+    return out.sort((a, b) => a[0] - b[0]);
+  },
+
   skills(m) {
     const d = this.def(m.id);
     if (d.skills) return d.skills.slice();
-    return (d.learn || []).filter(([lv]) => m.level >= lv).map(([, id]) => id);
+    return this.learnList(m.id).filter(([lv]) => m.level >= lv).map(([, id]) => id);
   },
 
   find(id) { return Game.state ? Game.state.party.find(m => m.id === id) : null; },
@@ -130,8 +141,7 @@ const Party = {
     // 최대치가 오른 만큼 지금 체력·주력도 채워 준다
     m.hp += Math.max(0, diff.hp || 0); m.mp += Math.max(0, diff.mp || 0);
     const st = this.stats(m); m.hp = Math.min(m.hp, st.hp); m.mp = Math.min(m.mp, st.mp);
-    const d = this.def(m.id);
-    const skills = (d.learn || []).filter(([lv]) => lv > from && lv <= m.level).map(([, id]) => id);
+    const skills = this.learnList(m.id).filter(([lv]) => lv > from && lv <= m.level).map(([, id]) => id);
     return { member: m, gained: n, from, to: m.level, skills, diff };
   },
 

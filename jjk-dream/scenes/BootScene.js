@@ -23,6 +23,9 @@ class BootScene extends Phaser.Scene {
     faces.forEach(p => this.load.image('face_' + p, `assets/faces/${p}.png`));
     // 타일 시트
     for (const [k, s] of Object.entries(DATA.sheets || {})) this.load.image('sheet_' + k, s.file);
+    // 전투 이펙트 (192×192 칸, data/animations.js)
+    const fx = new Set(Object.values(DATA.animations || {}).map(a => a.file));
+    fx.forEach(f => this.load.spritesheet('fx_' + f, `assets/effects/${f}.png`, { frameWidth: 192, frameHeight: 192 }));
     // 전투 일러스트
     for (const [id, e] of Object.entries(DATA.enemies || {})) {
       if (e.battler) this.load.image('battler_' + id, `assets/enemies/battlers/${e.battler}.png`);

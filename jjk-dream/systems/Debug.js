@@ -17,15 +17,16 @@ const Debug = {
       { label: '레벨 바꾸기', desc: '←→ 로 1씩, PageUp/Down 으로 10씩' },
       { label: '경험치 주기', desc: '파티 전원에게 경험치. 레벨업·스킬 습득 알림까지 그대로 나옴' },
       { label: '성장 곡선 보기', desc: 'data/actors/oc.js 의 growth 로 계산한 레벨별 능력치' },
+      { label: '4급 주령 테스트 전투', desc: 'OC 하나를 시작 레벨로 혼자 세워 4급 주령 무리와 싸워 본다. 끝나면 원래 상태로 돌아감' },
       { label: '닫기', desc: '' },
     ];
     const w = UI.openList({ x: 16, y: 120, w: 300, items, title: '디버그',
       helpBox: { x: 16, y: 16, w: SCREEN_W - 32, h: 92 } });
-    let playId = null, gainResults = null;
+    let playId = null, gainResults = null, testBattle = null;
     try {
       while (true) {
         const i = await w.choose();
-        if (i < 0 || i === 9) break;
+        if (i < 0 || i === 10) break;
         if (i === 0) { playId = await this.pickScene(); if (playId) break; }
         if (i === 1) await this.flagEditor();
         if (i === 2) { if (await this.warpMenu()) break; }
@@ -35,6 +36,7 @@ const Debug = {
         if (i === 6) await this.levelEdit();
         if (i === 7) { const r = await this.expMenu(); if (r) { gainResults = r; break; } }
         if (i === 8) await this.growthTable();
+        if (i === 9) { testBattle = await this.pickTestBattle(); if (testBattle) break; }
       }
     } finally {
       w.close();
@@ -42,6 +44,37 @@ const Debug = {
     }
     if (playId) ScriptPlayer.play(playId);
     if (gainResults) await Party.announce(gainResults);
+    if (testBattle) await this.runTestBattle(testBattle);
+  },
+
+  // 4급 주령 테스트 전투: OC 고르기 → 무리 고르기
+  async pickTestBattle() {
+    const keys = Object.keys(DATA.oc);
+    const i = await UI.list({ x: 330, y: 120, w: 340, title: '누구로 싸울까?',
+      items: keys.map(k => ({ label: DATA.oc[k].name, right: `Lv ${DATA.oc[k].startLevel} · ${DATA.oc[k].difficulty}` })) });
+    if (i < 0) return null;
+    const isG4 = id => (DATA.troops[id].enemies || []).every(e => DATA.enemies[e] && DATA.enemies[e].grade === '4급');
+    const tids = Object.keys(DATA.troops).sort((a, b) => isG4(b) - isG4(a));
+    const j = await UI.list({ x: 330, y: 120, w: SCREEN_W - 346, rows: 9, title: '어느 무리와?',
+      helpBox: { x: 16, y: 16, w: SCREEN_W - 32, h: 92 },
+      items: tids.map(id => {
+        const t = DATA.troops[id];
+        return { label: (isG4(id) ? '[4급] ' : '') + t.name, right: t.mode && t.mode !== 'normal' ? t.mode : '',
+                 desc: `${id}: ${(t.enemies || []).map(e => DATA.enemies[e] ? `${DATA.enemies[e].name}(${DATA.enemies[e].grade})` : e).join(', ')}` };
+      }) });
+    if (j < 0) return null;
+    return { oc: keys[i], troop: tids[j] };
+  },
+
+  async runTestBattle({ oc, troop }) {
+    const saved = JSON.stringify({ state: Game.state, flags: Flags.snapshot() });
+    Game.state.party = [Party.makeMember(oc)];
+    const r = await Field.runBattle(troop, { test: true });
+    const back = JSON.parse(saved);
+    Game.state = back.state;
+    Flags.restore(back.flags);
+    Field.refreshEvents();
+    UI.toast(`테스트 전투 결과: ${['', '승리', '패배', '도주'][r] || r} — 원래 상태로 돌아왔습니다`);
   },
 
   async expMenu() {

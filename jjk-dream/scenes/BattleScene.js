@@ -1,57 +1,550 @@
-// 전투 화면 (임시). 적 일러스트와 파티 상태를 보여 주고 결과만 고른다.
-// 행동게이지 전투는 다음 단계에서 이 파일을 채운다. 승리 보상(경험치·엔·드롭)은 ScriptPlayer.battleReward.
+// 전투 화면 (사이드뷰 행동게이지).
+// 계산은 systems/BattleCore.js 의 Battle 이 하고, 이 장면은 그 기록(log)을 보여 주고 명령을 받는다.
+// 화면 배치: 왼쪽 적 일러스트 · 오른쪽 아군 도트 · 위 행동 순서 · 아래 왼쪽 명령 창 · 아래 오른쪽 파티 상태
 class BattleScene extends Phaser.Scene {
   constructor() { super('Battle'); }
 
   init(data) { this.data_ = data; }
 
   create() {
-    const W = 816, H = 624;
-    const { troop, opt, done } = this.data_;
-    const t = typeof troop === 'string' ? DATA.troops[troop] : { name: '적', enemies: troop };
-    if (!t) Loader.warn(`적 무리 "${troop}" 가 data/troops.js 에 없습니다`);
-    const enemies = (t && t.enemies) || [];
-
-    // 배경
-    const g = this.add.graphics();
-    for (let i = 0; i < H; i += 4) {
-      const k = i / H;
-      g.fillStyle(Phaser.Display.Color.GetColor(30 - 20 * k, 14, 34 - 10 * k), 1);
-      g.fillRect(0, i, W, 4);
-    }
+    const { troop, opt } = this.data_;
+    this.cfg = DATA.battleConfig;
+    this.side = this.cfg.view !== 'front';
+    this.battle = new Battle(troop, opt || {});
+    this.objs = {};          // battler → { img, bars… }
+    this.drawBackground();
+    this.placeEnemies();
+    this.placeAllies();
+    this.makeStatus();
+    this.makeOrderBar();
+    this.weatherG = this.add.graphics().setDepth(500);
+    this.domainTint = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x000000, 1).setOrigin(0).setDepth(5).setAlpha(0);
     this.cameras.main.flash(300, 255, 255, 255);
-
-    // 적 일러스트 (프론트뷰: 가운데에 나란히)
-    const n = enemies.length;
-    enemies.forEach((id, i) => {
-      const e = DATA.enemies[id];
-      if (!e) { Loader.warn(`적 "${id}" 가 data/enemies.js 에 없습니다`); return; }
-      const cx = W / 2 + 120 + (i - (n - 1) / 2) * Math.min(230, 520 / Math.max(1, n));
-      if (this.textures.exists('battler_' + id)) {
-        const img = this.add.image(cx, 420 + (e.y || 0), 'battler_' + id).setOrigin(0.5, 1);
-        img.setScale((e.scale || 1) * (n > 2 ? 0.75 : 1));
-      }
-      this.add.text(cx, 430, `${e.name} (${e.grade})`, { fontFamily: DATA.config.font, fontSize: '16px', color: '#ffd2e6', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5, 0);
-    });
-
-    // 파티 상태 (아래)
-    const S = DATA.texts.stats;
-    const lines = Game.state.party.map(m => {
-      const st = Party.stats(m);
-      return `${Party.name(m.id).padEnd(8, '　')}  ${S.hp} ${m.hp}/${st.hp}   ${S.mp} ${m.mp}/${st.mp}   ${S.focus} ${m.focus}%`;
-    }).join('\n');
-    this.status = UI.panel(8, H - 150, W - 16, 142, lines, { size: 20 });
-
-    this.run(t, opt || {}, done);
+    this.refreshAll();
+    this.loop().catch(e => { console.error(e); Loader.warn('전투 오류: ' + e.message); this.data_.done(2); });
   }
 
-  async run(t, opt, done) {
-    await new Promise(r => this.time.delayedCall(350, r));
-    UI.toast(`${t ? t.name : ''} — 행동게이지 전투는 다음 단계에서 만듭니다`, 2600);
-    const items = [{ label: '승리로 끝내기' }, { label: '패배로 끝내기' },
-      { label: '도주', enabled: !t || t.canEscape !== false }];
-    const i = await UI.list({ x: 16, y: 120, w: 240, items, title: '임시 전투', cancel: false });
-    this.status.destroy();
-    done([1, 2, 3][i]);
+  // ═════════ 그리기 ═════════
+  drawBackground() {
+    const bg = this.battle.troop.bg || ['#1e0e22', '#3a1830'];
+    const c0 = Phaser.Display.Color.HexStringToColor(bg[0]), c1 = Phaser.Display.Color.HexStringToColor(bg[1]);
+    const g = this.add.graphics().setDepth(0);
+    for (let y = 0; y < SCREEN_H; y += 4) {
+      const c = Phaser.Display.Color.Interpolate.ColorWithColor(c0, c1, SCREEN_H, y);
+      g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1); g.fillRect(0, y, SCREEN_W, 4);
+    }
+    // 바닥
+    g.fillStyle(0x000000, 0.25); g.fillRect(0, 300, SCREEN_W, 140);
+    g.lineStyle(1, 0xffffff, 0.06);
+    for (let i = 0; i < 9; i++) g.lineBetween(0, 300 + i * 17, SCREEN_W, 300 + i * 17);
+    for (let i = -6; i < 16; i++) g.lineBetween(SCREEN_W / 2 + i * 40, 300, SCREEN_W / 2 + i * 90, 440);
+  }
+
+  enemySlots(n) {
+    if (!this.side) {
+      const gap = Math.min(220, 600 / Math.max(1, n));
+      return Array.from({ length: n }, (_, i) => [SCREEN_W / 2 + (i - (n - 1) / 2) * gap, 420]);
+    }
+    const sets = {
+      1: [[230, 405]], 2: [[150, 365], [320, 405]], 3: [[120, 325], [305, 350], [205, 405]],
+      4: [[110, 320], [290, 320], [160, 405], [350, 405]],
+    };
+    return sets[n] || Array.from({ length: n }, (_, i) => [80 + (i % 3) * 130, 350 + Math.floor(i / 3) * 70]);
+  }
+
+  placeEnemies() {
+    const list = this.battle.enemies, slots = this.enemySlots(list.length);
+    list.forEach((b, i) => {
+      const [x, y] = slots[i];
+      const o = this.objs[b.index + 'e'] = {};
+      if (this.textures.exists('battler_' + b.id)) {
+        o.img = this.add.image(x, y, 'battler_' + b.id).setOrigin(0.5, 1);
+        const maxH = list.length > 2 ? 190 : 250, maxW = list.length > 2 ? 170 : 240;
+        const fit = Math.min(maxW / o.img.width, maxH / o.img.height);
+        o.img.setScale(Math.min(b.def.scale || 1, fit));
+      } else {
+        o.img = this.add.rectangle(x, y, 80, 100, 0x553355).setOrigin(0.5, 1);
+      }
+      o.img.setDepth(10 + y / 10);
+      o.home = [o.img.x, o.img.y];
+      o.label = makeText(this, x, y + 2, b.name, { size: 14, color: '#ffd2e6', origin: [0.5, 0] }).setDepth(60);
+      o.hpBar = this.add.graphics().setDepth(60);
+      o.bx = x - 45; o.by = y + 22;
+    });
+  }
+
+  placeAllies() {
+    const slots = [[650, 300], [715, 355], [660, 410]];
+    this.battle.allies.forEach((b, i) => {
+      const o = this.objs[b.index + 'a'] = {};
+      const info = spriteInfo(b.def.sprite);
+      o.info = info;
+      const [x, y] = slots[i] || [700, 300 + i * 50];
+      if (info && this.textures.exists(info.tex)) {
+        o.img = this.add.sprite(x, y, info.tex, spriteFrame(info, 'left', 1)).setOrigin(0.5, 1).setScale(Math.max(1.6, 80 / info.frame));
+      } else o.img = this.add.rectangle(x, y, 40, 60, 0x335577).setOrigin(0.5, 1);
+      o.img.setDepth(10 + y / 10);
+      o.home = [x, y];
+      if (!this.side) o.img.setVisible(false);
+      o.step = 0;
+    });
+    // 제자리 걷기
+    this.time.addEvent({ delay: 260, loop: true, callback: () => {
+      for (const b of this.battle.allies) {
+        const o = this.obj(b);
+        if (!o.info || !b.alive || !o.img.setFrame) continue;
+        o.step = (o.step + 1) % 4;
+        o.img.setFrame(spriteFrame(o.info, 'left', [0, 1, 2, 1][o.step]));
+      }
+    } });
+  }
+
+  obj(b) { return this.objs[b.index + (b.isAlly ? 'a' : 'e')]; }
+
+  // 화면에서 그 캐릭터의 가운데 (이펙트·숫자 띄울 곳)
+  center(b) {
+    const o = this.obj(b);
+    if (b.isAlly && !this.side) return { x: 300, y: this.rowY(b.index) + 10 };
+    const h = o.img.displayHeight || 60;
+    return { x: o.img.x, y: o.img.y - h / 2 };
+  }
+
+  makeStatus() {
+    this.statusWin = new Win(this, 232, 440, SCREEN_W - 240, 176, { depth: 200 });
+    this.statusG = this.add.graphics().setDepth(201);
+    this.statusRows = this.battle.allies.map((b, i) => {
+      const y = this.rowY(i);
+      const t = (x, str, opt = {}) => makeText(this, x, y, str, Object.assign({ size: 15 }, opt)).setDepth(202);
+      return {
+        cursor: t(240, '', { color: '#ffd27a' }),
+        name: t(256, b.name.split(' ').pop(), { size: 16 }),
+        hp: t(456, '', { origin: [1, 0] }),
+        mp: t(566, '', { origin: [1, 0] }),
+        focus: t(650, '', { origin: [1, 0] }),
+        states: t(730, '', { size: 13 }),
+      };
+    });
+    const heads = [[378, '체력'], [521, '주력'], [618, '집중'], [692, '게이지']];
+    for (const [x, s] of heads) makeText(this, x, 446, s, { size: 12, color: '#bfa8c8', origin: [0.5, 0] }).setDepth(202);
+  }
+
+  rowY(i) { return 470 + i * 48; }
+
+  bar(g, x, y, w, h, v, color, back = 0x2a1a2e) {
+    g.fillStyle(back, 1); g.fillRect(x, y, w, h);
+    g.fillStyle(color, 1); g.fillRect(x, y, Math.max(0, Math.min(1, v)) * w, h);
+  }
+
+  makeOrderBar() {
+    this.orderWin = new Win(this, 8, 8, SCREEN_W - 16, 58, { depth: 200, alpha: 0.85 });
+    makeText(this, 20, 26, '순서', { size: 14, color: '#bfa8c8' }).setDepth(201);
+    this.orderSlots = [];
+  }
+
+  refreshOrder(current) {
+    this.orderSlots.forEach(o => o.destroy());
+    this.orderSlots = [];
+    const list = this.battle.preview(this.cfg.previewTurns, current);
+    list.forEach((b, i) => {
+      const x = 66 + i * 122, y = 14;
+      const c = this.add.container(x, y).setDepth(202);
+      const g = this.add.graphics();
+      const col = b.isAlly ? 0x6ab0ff : 0xff6a8a;
+      const now = i === 0 && current;
+      g.fillStyle(now ? 0x4a2a50 : 0x1b1020, 1); g.fillRoundedRect(0, 0, 114, 46, 5);
+      g.lineStyle(now ? 3 : 2, col, 1); g.strokeRoundedRect(1, 1, 112, 44, 5);
+      c.add(g);
+      const o = this.obj(b);
+      if (b.isAlly && o.info) {
+        const im = this.add.image(20, 4, o.info.tex, spriteFrame(o.info, 'down', 1)).setOrigin(0.5, 0);
+        im.setScale(36 / o.info.frame).setCrop(0, 0, o.info.frame, o.info.frame * 0.95);
+        c.add(im);
+      } else if (this.textures.exists('battler_' + b.id)) {
+        const im = this.add.image(20, 23, 'battler_' + b.id);
+        im.setScale(36 / Math.max(im.width, im.height));
+        c.add(im);
+      }
+      const nm = b.isAlly ? b.name.split(' ').pop() : b.name;
+      c.add(makeText(this, 40, 13, nm.length > 6 ? nm.slice(0, 6) : nm, { size: 13, color: b.isAlly ? '#cfe6ff' : '#ffd0da' }));
+      this.orderSlots.push(c);
+    });
+  }
+
+  refreshAll(hpView) {
+    const g = this.statusG;
+    g.clear();
+    const hpOf = b => (hpView && hpView.has(b) ? hpView.get(b) : b.hp);
+    this.battle.allies.forEach((b, i) => {
+      const r = this.statusRows[i], y = this.rowY(i);
+      const hp = hpOf(b);
+      r.hp.setText(`${hp}/${b.mhp}`).setColor(hp <= 0 ? '#ff6a6a' : hp < b.mhp / 4 ? '#ffd27a' : '#ffffff');
+      r.mp.setText(`${b.mp}`);
+      r.focus.setText(`${b.focus}`);
+      r.name.setColor(b.alive ? '#ffffff' : '#7d6f80');
+      this.bar(g, 300, y + 22, 156, 5, hp / b.mhp, 0x6be38a);
+      this.bar(g, 476, y + 22, 90, 5, b.mmp ? b.mp / b.mmp : 0, 0x6ab0ff);
+      this.bar(g, 586, y + 22, 64, 5, b.focus / this.cfg.focus.max, 0xffd27a);
+      this.bar(g, 662, y + 8, 60, 12, b.gauge / this.cfg.gauge.max, 0xd65a8c);
+      r.states.setText(b.states.map(s => (DATA.states[s.id] || {}).icon || '?').join(''));
+    });
+    for (const b of this.battle.enemies) {
+      const o = this.obj(b);
+      o.hpBar.clear();
+      if (!b.alive) continue;
+      this.bar(o.hpBar, o.bx, o.by, 90, 5, hpOf(b) / b.mhp, 0xff6a6a, 0x220c12);
+      this.bar(o.hpBar, o.bx, o.by + 7, 90, 3, b.gauge / this.cfg.gauge.max, 0xd65a8c, 0x220c12);
+      const tags = b.states.map(s => (DATA.states[s.id] || {}).icon || '').join('');
+      o.label.setText(b.name + (tags ? ` [${tags}]` : ''));
+    }
+  }
+
+  // ═════════ 전투 진행 ═════════
+  async loop() {
+    const B = this.battle;
+    await this.wait(20);
+    while (true) {
+      const actor = B.advance();
+      if (!actor) break;
+      this.refreshOrder(actor);
+      this.refreshAll();
+      this.markActive(actor);
+      const st = B.beginTurn(actor);
+      await this.play(B.takeLog());
+      if (B.checkEnd()) break;
+      if (!st.skip && actor.alive) {
+        let action = null;
+        if (st.confused) action = B.confusedAction(actor);
+        else if (actor.isAlly) action = await this.chooseCommand(actor);
+        else action = B.enemyAction(actor);
+        B.execute(actor, action);
+        await this.play(B.takeLog());
+      }
+      B.endTurn(actor);
+      await this.play(B.takeLog());
+      this.markActive(null);
+      this.refreshAll();
+      if (B.checkEnd()) break;
+      await this.wait(this.cfg.pace.afterAction);
+    }
+    this.markActive(null);
+    await this.end(B.checkEnd() || 2);
+  }
+
+  markActive(b) {
+    for (const a of this.battle.allies) {
+      const o = this.obj(a), r = this.statusRows[a.index];
+      const on = a === b;
+      r.cursor.setText(on ? '▶' : '');
+      if (this.side && a.alive) this.tweens.add({ targets: o.img, x: o.home[0] - (on ? 24 : 0), duration: 120 });
+    }
+  }
+
+  // ═════════ 명령 고르기 (고르는 동안 시간은 멈춰 있음) ═════════
+  async chooseCommand(b) {
+    const B = this.battle;
+    while (true) {
+      const ids = b.skillIds().filter(id => DATA.skills[id] && DATA.skills[id].type !== '패시브');
+      const byType = t => ids.filter(id => DATA.skills[id].type === t);
+      const phys = byType('체술'), tech = byType('술식'), special = ids.filter(id => ['흑섬', '영역'].includes(DATA.skills[id].type));
+      const specialOk = special.some(id => B.usable(b, id).ok);
+      const usableItems = Inv.list((id, it) => !Inv.isEquip(id) && (it.use === 'battle' || it.use === 'both'));
+      const cmds = [
+        { key: 'phys', label: '체술', enabled: phys.length > 0 },
+        { key: 'tech', label: '술식', enabled: tech.length > 0 },
+      ];
+      if (special.length) cmds.push({ key: 'special', label: '흑섬 · 영역', enabled: specialOk, color: specialOk ? '#ffd27a' : undefined });
+      cmds.push({ key: 'guard', label: '방어' }, { key: 'item', label: '도구', enabled: usableItems.length > 0 },
+        { key: 'escape', label: '도주', enabled: B.troop.canEscape !== false });
+      const w = UI.openList({ x: 8, y: 440, w: 216, h: 176, rowH: 25, size: 17, items: cmds, cancel: false, alpha: 1 });
+      const i = await w.choose();
+      w.close();
+      const c = cmds[i];
+      if (!c) continue;
+      let act = null;
+      if (c.key === 'phys') act = await this.pickSkill(b, phys, '체술');
+      else if (c.key === 'tech') act = await this.pickSkill(b, tech, '술식');
+      else if (c.key === 'special') act = await this.pickSkill(b, special, '흑섬 · 영역');
+      else if (c.key === 'guard') act = { kind: 'guard' };
+      else if (c.key === 'escape') act = { kind: 'escape' };
+      else if (c.key === 'item') act = await this.pickItem(b, usableItems);
+      if (act) return act;
+    }
+  }
+
+  skillCost(s) {
+    const c = s.cost || {}, p = [];
+    if (c.mp === 'all') p.push('주력 전부'); else if (c.mp) p.push(`주력 ${c.mp}`);
+    if (c.focus) p.push(`집중 ${c.focus}`);
+    if (c.hpPct) p.push(`체력 ${c.hpPct}%`);
+    return p.join(' ');
+  }
+
+  async pickSkill(b, ids, title) {
+    const B = this.battle;
+    const items = ids.map(id => {
+      const s = DATA.skills[id], u = B.usable(b, id);
+      const tname = { enemy: '적 하나', enemies: '적 전체', self: '자신', ally: '아군 하나', allies: '아군 전체' }[s.target || 'enemy'];
+      return { label: s.name, right: u.ok ? this.skillCost(s) : u.why, enabled: u.ok,
+               desc: `[${s.type} · ${tname}${s.cooldown ? ` · 재사용 대기 ${s.cooldown}턴` : ''}] ${s.desc || ''}` };
+    });
+    while (true) {
+      const i = await UI.list({ x: 232, y: 440, w: SCREEN_W - 240, h: 176, rowH: 28, size: 17, items, title,
+        helpBox: { x: 232, y: 372, w: SCREEN_W - 240, h: 64 }, alpha: 1 });
+      if (i < 0) return null;
+      const sid = ids[i];
+      const targets = await this.pickTarget(b, DATA.skills[sid]);
+      if (targets) return { kind: 'skill', skill: sid, targets };
+    }
+  }
+
+  async pickItem(b, ids) {
+    const items = ids.map(id => ({ label: Inv.name(id), right: `×${Inv.count(id)}`, desc: Inv.info(id).desc || '' }));
+    while (true) {
+      const i = await UI.list({ x: 232, y: 440, w: SCREEN_W - 240, h: 176, rowH: 28, size: 17, items, title: '도구',
+        helpBox: { x: 232, y: 372, w: SCREEN_W - 240, h: 64 }, alpha: 1 });
+      if (i < 0) return null;
+      const it = Inv.info(ids[i]);
+      if (it.escape) return { kind: 'item', item: ids[i] };
+      const t = await this.pickTarget(b, { target: 'ally' });
+      if (t) return { kind: 'item', item: ids[i], target: t[0] };
+    }
+  }
+
+  // 대상 고르기 → 배열 (취소 null)
+  pickTarget(b, s) {
+    const B = this.battle;
+    const t = s.target || 'enemy';
+    if (t === 'self') return Promise.resolve([b]);
+    const list = B.targetable(b, s);
+    if (!list.length) { UI.toast('노릴 수 있는 대상이 없다'); return Promise.resolve(null); }
+    const all = t === 'enemies' || t === 'allies';
+    let idx = 0;
+    const marks = [];
+    const label = makeText(UI.scene, SCREEN_W / 2, 74, '', { size: 18, color: '#ffd27a', origin: [0.5, 0] }).setDepth(600);
+    const draw = () => {
+      marks.forEach(m => m.destroy()); marks.length = 0;
+      const sel = all ? list : [list[idx]];
+      for (const x of sel) {
+        const c = this.center(x);
+        const top = x.isAlly && !this.side ? c.y - 14 : c.y - (this.obj(x).img.displayHeight || 60) / 2 - 10;
+        const m = makeText(this, c.x, top, '▼', { size: 22, color: '#ffd27a', origin: [0.5, 1] }).setDepth(600);
+        this.tweens.add({ targets: m, y: top - 8, duration: 300, yoyo: true, repeat: -1 });
+        marks.push(m);
+      }
+      label.setText(all ? (t === 'enemies' ? '적 전체' : '아군 전체') : list[idx].name);
+    };
+    draw();
+    return new Promise(resolve => {
+      const node = {
+        handleKey: (k) => {
+          if (!all && ['left', 'right', 'up', 'down'].includes(k)) {
+            const d = (k === 'left' || k === 'up') ? -1 : 1;
+            idx = (idx + d + list.length) % list.length; draw(); return;
+          }
+          if (k === 'ok' || k === 'cancel') {
+            UI.pop(node);
+            marks.forEach(m => m.destroy()); label.destroy();
+            resolve(k === 'ok' ? (all ? list : [list[idx]]) : null);
+          }
+        },
+      };
+      UI.push(node);
+    });
+  }
+
+  // ═════════ 기록 재생 ═════════
+  async play(steps) {
+    const P = this.cfg.pace;
+    // 기록이 시작될 때의 체력에서 출발해 한 단계씩 바꿔 보여 줌
+    const hp = new Map();
+    for (const b of this.battle.all()) hp.set(b, b.hp);
+    for (let i = steps.length - 1; i >= 0; i--) {
+      const s = steps[i];
+      if (s.k === 'dmg' && !s.miss && !s.mp && s.value) hp.set(s.target, s.heal ? s.hp - s.value : s.hp + s.value);
+      if (s.k === 'ko' && !hp.get(s.target)) hp.set(s.target, 0);
+    }
+    for (const s of steps) {
+      if (s.k === 'banner') { this.banner(s.text); await this.wait(P.banner * 0.6); }
+      else if (s.k === 'msg') { this.banner(s.text, '#e6dcea'); await this.wait(P.banner); }
+      else if (s.k === 'act') await this.actMotion(s.who);
+      else if (s.k === 'anim') await this.playAnim(s.anim, s.targets);
+      else if (s.k === 'dmg') {
+        this.popup(s);
+        if (!s.miss && !s.mp && s.hp !== undefined) hp.set(s.target, s.hp);
+        if (!s.miss && !s.heal && s.value > 0) this.hitShake(s.target);
+        this.refreshAll(hp);
+        await this.wait(P.hitGap);
+      }
+      else if (s.k === 'state') { this.popupText(s.target, s.text, s.color || '#ffffff', 14, -20); this.refreshAll(hp); await this.wait(P.hitGap); }
+      else if (s.k === 'gauge') { this.popupText(s.target, `게이지 ${s.delta > 0 ? '+' : ''}${s.delta}`, '#ff9ad0', 15, -20); this.refreshAll(hp); await this.wait(P.hitGap); }
+      else if (s.k === 'ko') { this.koMotion(s.target); await this.wait(16); }
+      else if (s.k === 'weather') this.setWeather(s.id);
+      else if (s.k === 'domain') await this.domainFx(s);
+    }
+    this.refreshAll();
+  }
+
+  banner(text, color = '#ffffff') {
+    if (this.bannerObj) this.bannerObj.destroy();
+    const t = makeText(this, 0, 0, text, { size: 20, color, origin: [0.5, 0.5] });
+    const w = t.width + 50;
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.6); g.fillRoundedRect(-w / 2, -18, w, 36, 8);
+    const c = this.add.container(SCREEN_W / 2, 90, [g, t]).setDepth(550);
+    this.bannerObj = c;
+    this.tweens.add({ targets: c, alpha: 0, delay: 900, duration: 300, onComplete: () => { if (this.bannerObj === c) this.bannerObj = null; c.destroy(); } });
+  }
+
+  async actMotion(b) {
+    if (!b || !b.alive) return;
+    const o = this.obj(b);
+    if (b.isAlly && !this.side) { await this.wait(8); return; }
+    const dx = b.isAlly ? -36 : 30;
+    if (!b.isAlly && o.img.setTintFill) { o.img.setTintFill(0xffffff); this.time.delayedCall(80, () => o.img.clearTint && o.img.clearTint()); }
+    const x0 = o.img.x;
+    await new Promise(r => this.tweens.add({ targets: o.img, x: x0 + dx, duration: 110, yoyo: true, onComplete: () => { o.img.x = x0; r(); } }));
+  }
+
+  hitShake(b) {
+    const o = this.obj(b);
+    if (b.isAlly && !this.side) { this.cameras.main.shake(120, 0.004); return; }
+    if (o.shaking) return;
+    o.shaking = true;
+    const x0 = o.img.x;
+    this.tweens.add({ targets: o.img, x: x0 + 6, duration: 40, yoyo: true, repeat: 2, onComplete: () => { o.img.x = x0; o.shaking = false; } });
+    if (o.img.setTint && b.alive) { o.img.setTint(0xff8080); this.time.delayedCall(160, () => b.alive && o.img.clearTint && o.img.clearTint()); }
+  }
+
+  koMotion(b) {
+    const o = this.obj(b);
+    if (b.isAlly) {
+      if (o.img.setTint) o.img.setTint(0x666677);
+      this.tweens.add({ targets: o.img, angle: -90, duration: 250 });
+    } else {
+      if (o.img.setTint) o.img.setTint(0xff4060);
+      this.tweens.add({ targets: o.img, alpha: 0, duration: 450 });
+      o.label.setVisible(false);
+      o.hpBar.clear();
+    }
+  }
+
+  popup(s) {
+    let text, color = '#ffffff', size = 24;
+    if (s.miss) { text = '빗나감'; color = '#aaaaaa'; size = 18; }
+    else if (s.heal) { text = `+${s.value}`; color = s.mp ? '#7ac8ff' : '#7dff9a'; }
+    else if (s.value === 0) { text = s.text || '0'; color = '#ffe9a0'; size = 18; }
+    else { text = String(s.value); if (s.crit) { color = '#ffd27a'; size = 30; } }
+    if (s.kokusen && !s.miss) { this.cameras.main.flash(140, 60, 0, 0); this.popupText(s.target, '흑섬!', '#ff3040', 26, -44); }
+    else if (s.crit && !s.miss) this.popupText(s.target, '치명타!', '#ffd27a', 16, -36);
+    if (s.text && s.value > 0 && !s.crit) this.popupText(s.target, s.text, '#cccccc', 13, -30);
+    this.popupText(s.target, text, color, size);
+  }
+
+  popupText(b, text, color, size, dy = 0) {
+    const c = this.center(b);
+    const t = makeText(this, c.x + (Math.random() * 16 - 8), c.y + dy, text, { size, color, origin: [0.5, 0.5], stroke: 4 }).setDepth(700);
+    this.tweens.add({ targets: t, y: t.y - 36, alpha: 0, delay: 380, duration: 600, onComplete: () => t.destroy() });
+  }
+
+  // 이펙트 (data/animations.js)
+  playAnim(id, targets) {
+    const a = DATA.animations[id];
+    if (!a || !this.textures.exists('fx_' + a.file)) return this.wait(10);
+    const key = 'fxa_' + id;
+    if (!this.anims.exists(key)) {
+      this.anims.create({ key, frames: this.anims.generateFrameNumbers('fx_' + a.file, { start: a.frames[0], end: a.frames[1] }), frameRate: a.fps || 20, repeat: (a.loop || 1) - 1 });
+    }
+    if (a.flash) { const c = Phaser.Display.Color.HexStringToColor(a.flash); this.cameras.main.flash(150, c.r, c.g, c.b); }
+    const blend = a.blend === 'add' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL;
+    const many = targets && targets.length > 2;
+    const points = many ? [{ x: targets[0].isAlly ? 690 : (this.side ? 230 : SCREEN_W / 2), y: 330 }] : (targets || []).map(t => this.center(t));
+    return new Promise(resolve => {
+      let left = points.length;
+      if (!left) { resolve(); return; }
+      for (const p of points) {
+        const sp = this.add.sprite(p.x, p.y, 'fx_' + a.file).setScale(a.scale || 1).setBlendMode(blend).setDepth(650);
+        let under = null;
+        if (a.stack) {
+          under = this.add.sprite(p.x, p.y + a.stack.dy, 'fx_' + a.file).setScale(a.scale || 1).setBlendMode(blend).setDepth(649);
+          const k2 = key + '_u';
+          if (!this.anims.exists(k2)) this.anims.create({ key: k2, frames: this.anims.generateFrameNumbers('fx_' + a.file, { start: a.frames[0] + a.stack.offset, end: a.frames[1] + a.stack.offset }), frameRate: a.fps || 20, repeat: (a.loop || 1) - 1 });
+          under.play(k2);
+        }
+        sp.play(key);
+        sp.on('animationcomplete', () => { sp.destroy(); if (under) under.destroy(); if (--left <= 0) resolve(); });
+      }
+    });
+  }
+
+  setWeather(id) {
+    this.weatherId = id;
+    if (this.fogRect) { this.fogRect.destroy(); this.fogRect = null; }
+    if (this.weatherTint) { this.weatherTint.destroy(); this.weatherTint = null; }
+    const w = id && DATA.weathers[id];
+    if (!w) return;
+    if (w.effect === 'fog') {
+      this.fogRect = this.add.rectangle(0, 0, SCREEN_W, 440, hexColor(w.color), 1).setOrigin(0).setDepth(499).setAlpha(w.alpha);
+      this.tweens.add({ targets: this.fogRect, alpha: w.alpha * 0.5, duration: 1500, yoyo: true, repeat: -1 });
+    } else {
+      this.weatherTint = this.add.rectangle(0, 0, SCREEN_W, 440, hexColor(w.color), 1).setOrigin(0).setDepth(498).setAlpha(w.alpha);
+    }
+  }
+
+  update() {
+    const g = this.weatherG;
+    if (!g) return;
+    g.clear();
+    if (this.weatherId === 'rain') {
+      g.lineStyle(1, 0xaad0ff, 0.5);
+      for (let i = 0; i < 70; i++) {
+        const x = Math.random() * SCREEN_W, y = 60 + Math.random() * 370;
+        g.lineBetween(x, y, x - 4, y + 14);
+      }
+    }
+  }
+
+  async domainFx(s) {
+    if (s.on) {
+      this.cameras.main.flash(250, 255, 255, 255);
+      this.tweens.add({ targets: this.domainTint, alpha: 0.45, duration: 400 });
+      const t = makeText(this, SCREEN_W / 2, 230, s.name, { size: 34, color: '#ffffff', origin: [0.5, 0.5], stroke: 6 }).setDepth(720).setAlpha(0);
+      this.tweens.add({ targets: t, alpha: 1, duration: 300, hold: 900, yoyo: true, onComplete: () => t.destroy() });
+      await this.playAnim('domain_dome', [s.who]);
+      await this.wait(30);
+    } else {
+      this.tweens.add({ targets: this.domainTint, alpha: 0, duration: 400 });
+    }
+  }
+
+  wait(frames) { return new Promise(r => this.time.delayedCall(frames * 1000 / 60, r)); }
+
+  // ═════════ 끝 · 결과 화면 ═════════
+  async end(result) {
+    const B = this.battle;
+    const rewards = B.finish();
+    if (result === 1) {
+      const T = DATA.texts;
+      const lines = [B.survived ? '버텨 냈다!' : '승리!', ''];
+      if (rewards) {
+        lines.push(`경험치   ${rewards.exp}`, `${T.currency}   ${rewards.yen}`);
+        const counts = {};
+        rewards.drops.forEach(d => counts[d] = (counts[d] || 0) + 1);
+        const dl = Object.entries(counts).map(([id, n]) => `${Inv.name(id)} ×${n}`);
+        lines.push(`얻은 물건   ${dl.length ? dl.join(', ') : '없음'}`);
+        if (rewards.yen) Inv.addYen(rewards.yen);
+        rewards.drops.forEach(d => Inv.add(d, 1));
+      }
+      if (this.data_.opt && this.data_.opt.test) lines.push('', '(테스트 전투 — 끝나면 원래 상태로 돌아갑니다)');
+      await UI.showText(158, 140, 500, 220, lines.join('\n'), { size: 20, alpha: 1 });
+      if (rewards && rewards.exp) await Party.announce(Party.giveExp(rewards.exp));
+    } else if (result === 2) {
+      this.banner('전멸했다…', '#ff8a8a');
+      await this.wait(80);
+    } else if (result === 3) {
+      await this.wait(30);
+    }
+    this.cameras.main.fadeOut(300);
+    await this.wait(20);
+    this.data_.done(result);
   }
 }
