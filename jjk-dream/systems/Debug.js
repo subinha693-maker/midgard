@@ -66,7 +66,11 @@ const Debug = {
   pathCheck() {
     const C = DATA.config, entries = {};
     const addEntry = (map, pos, why) => { if (map && pos) (entries[map] = entries[map] || []).push({ pos, why }); };
-    for (const [id, m] of Object.entries(DATA.missions || {})) addEntry(m.map, m.pos || (DATA.maps[m.map] || {}).start, '임무 ' + id);
+    for (const [id, m] of Object.entries(DATA.missions || {})) {
+      addEntry(m.map, m.pos || (DATA.maps[m.map] || {}).start, '임무 ' + id);
+      if (m.returnTo) addEntry(m.returnTo.map, m.returnTo.pos, '임무 귀환 ' + id);
+    }
+    for (const h of C.defeatHome || []) addEntry(h.map, h.pos, '패배 귀환');
     for (const [id, map] of Object.entries(DATA.maps)) {
       for (const p of map.portals || []) addEntry(p.to, p.pos, id + ' 포털');
       if (map.start) addEntry(id, map.start, 'start');

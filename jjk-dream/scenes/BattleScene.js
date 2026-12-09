@@ -14,6 +14,9 @@ class BattleScene extends Phaser.Scene {
     const skills = new Set(['attack']);
     for (const id of enemies) for (const p of DATA.enemies[id].skills || []) skills.add(p.id);
     for (const m of Game.state.party) for (const sid of Party.skills(m) || []) skills.add(sid);
+    for (const g of (tr && tr.grantSkills) || []) skills.add(g.id);   // 이 전투에서만 생기는 스킬
+    // 그림 파일이 아직 없는 적(battler 이름만 정해 둔 경우)은 조용히 다음 그림으로
+    this.load.on('loaderror', () => {});
     const fx = new Set();
     for (const sid of skills) { const s = DATA.skills[sid]; const a = s && s.anim && DATA.animations[s.anim]; if (a) fx.add(a.file); }
     for (const a of Object.values(DATA.animations)) if (a.always) fx.add(a.file);
@@ -76,22 +79,24 @@ class BattleScene extends Phaser.Scene {
     list.forEach((b, i) => {
       const [x, y] = slots[i];
       const o = this.objs[b.index + 'e'] = {};
+      // 그림 고르는 순서: 전투 일러스트(battler) → 맵 도트(sprite) → 초상화(face) → 빈 상자
+      //  (battler 이름만 정해 두고 그림이 아직 없으면 다음 것으로 — 그림 파일을 넣으면 바로 바뀜)
       const spr = b.def.sprite && spriteInfo(b.def.sprite);
-      if (spr && this.textures.exists(spr.tex)) {
-        // 일러스트가 없는 적은 맵 도트를 크게 (마히토 등)
-        o.img = this.add.image(x, y, spr.tex, spriteFrame(spr, 'down', 1)).setOrigin(0.5, 1);
-        o.img.setScale((b.def.scale || 6) * 32 / spr.frame);
-      } else if (b.def.face && this.textures.exists('face_' + b.def.face)) {
-        // 사람 상대(임시): 초상화를 전투 그림으로
-        o.img = this.add.image(x, y, 'face_' + b.def.face).setOrigin(0.5, 1);
-        const maxH = list.length > 2 ? 240 : 300, maxW = Math.min(340, 640 / list.length);
-        o.img.setScale(Math.min(maxW / o.img.width, maxH / o.img.height) * (b.def.scale || 1));
-      } else if (this.textures.exists('battler_' + b.id)) {
+      if (this.textures.exists('battler_' + b.id)) {
         o.img = this.add.image(x, y, 'battler_' + b.id).setOrigin(0.5, 1);
         const maxH = this.side ? (list.length > 2 ? 190 : 250) : (list.length > 2 ? 260 : 320);
         const maxW = this.side ? (list.length > 2 ? 170 : 240) : Math.min(380, 640 / list.length);
         const fit = Math.min(maxW / o.img.width, maxH / o.img.height);
         o.img.setScale(Math.min(b.def.scale || 1, fit));
+      } else if (spr && this.textures.exists(spr.tex)) {
+        // 일러스트가 없는 적은 맵 도트를 크게 (마히토 등)
+        o.img = this.add.image(x, y, spr.tex, spriteFrame(spr, 'down', 1)).setOrigin(0.5, 1);
+        o.img.setScale((b.def.spriteScale || b.def.scale || 6) * 32 / spr.frame);
+      } else if (b.def.face && this.textures.exists('face_' + b.def.face)) {
+        // 사람 상대(임시): 초상화를 전투 그림으로
+        o.img = this.add.image(x, y, 'face_' + b.def.face).setOrigin(0.5, 1);
+        const maxH = list.length > 2 ? 240 : 300, maxW = Math.min(340, 640 / list.length);
+        o.img.setScale(Math.min(maxW / o.img.width, maxH / o.img.height) * (b.def.scale || 1));
       } else {
         o.img = this.add.rectangle(x, y, 80, 100, 0x553355).setOrigin(0.5, 1);
       }

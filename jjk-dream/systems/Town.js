@@ -3,7 +3,7 @@
 // 대사 파일에서 부르는 동작: { board: true } { mission: "clear" | "retreat" } { shop: "ID" } { train: true } { day: "next" }
 
 // ───────────── 날짜 ─────────────
-// 하루가 지나는 때: 기숙사 침대에서 잘 때, 임무에서 돌아올 때 (data/config 의 missionTakesDay)
+// 하루가 지나는 때: 기숙사 침대에서 잘 때, 임무에서 돌아올 때 (data/config 의 missionTakesDay, 임무의 takesDay)
 const Day = {
   get() { return Number(Flags.get('날짜')) || 1; },
 
@@ -20,33 +20,35 @@ const Mission = {
   clears(id) { return Number(Flags.get('임무완료_' + id)) || 0; },
   current() { return Game.state && Game.state.mission ? Game.state.mission : null; },
 
-  // 지금 열린 메인 임무 (메인진행 + 1 번째, 조건이 맞을 때). 없으면 null
-  openMain() {
+  // 메인진행 + 1 번째(order) 메인 후보들 (OC 별 결말처럼 같은 order 가 여럿일 수 있음)
+  nextMains() {
     const next = (Number(Flags.get('메인진행')) || 0) + 1;
-    for (const [id, m] of Object.entries(DATA.missions || {})) {
-      if (m.kind !== 'main' || m.order !== next) continue;
-      if (this.clears(id)) continue;
-      return Cond.test(m.if) ? id : null;
-    }
-    return null;
+    return Object.entries(DATA.missions || {}).filter(([id, m]) => m.kind === 'main' && m.order === next && !this.clears(id));
+  },
+
+  // 지금 열린 메인 임무 (후보 중 조건이 맞는 첫 것). 없으면 null
+  openMain() {
+    const hit = this.nextMains().find(([id, m]) => Cond.test(m.if));
+    return hit ? hit[0] : null;
   },
 
   // 다음 메인 임무가 있긴 한데 아직 조건이 안 맞는지 (게시판에 '아직' 줄을 보여 줄 때)
   lockedMain() {
-    const next = (Number(Flags.get('메인진행')) || 0) + 1;
-    for (const [id, m] of Object.entries(DATA.missions || {})) {
-      if (m.kind === 'main' && m.order === next && !this.clears(id) && !Cond.test(m.if)) return id;
-    }
-    return null;
+    if (this.openMain()) return null;
+    const c = this.nextMains();
+    return c.length ? c[0][0] : null;
   },
 
   // 받을 수 있는 서브 임무
   //  · gapDay 가 있으면 공백기 그 날짜부터 게시판에 붙는다 (공백기가 길어질수록 늘어남)
   //  · repeat 가 아니면 한 번 끝내면 사라짐
+  //  · 3장(시부야의 하룻밤)부터는 chapter 가 3 이상인 서브만 (예전 장 서브는 받을 수 없음)
   openSubs() {
     const gap = !!Flags.get('공백기'), gd = Number(Flags.get('공백기_일수')) || 0;
+    const ch = Number(Flags.get('장')) || 1;
     return Object.entries(DATA.missions || {}).filter(([id, m]) => {
       if (m.kind !== 'sub') return false;
+      if (ch >= 3 && !((m.chapter || 0) >= 3)) return false;
       if (!m.repeat && this.clears(id)) return false;
       if (m.gapDay !== undefined && !(gap && gd >= m.gapDay)) return false;
       return Cond.test(m.if);
@@ -63,7 +65,8 @@ const Mission = {
   },
 
   // 게시판 → 고른 임무 ID (그만두면 null)
-  async board() {
+  //  onlyMain: true 면 메인 임무만 (시부야 천막의 이지치처럼)
+  async board(onlyMain = false) {
     const T = DATA.texts;
     const entries = [];
     const main = this.openMain();
@@ -72,7 +75,7 @@ const Mission = {
       const lk = this.lockedMain();
       if (lk) entries.push({ id: lk, kind: 'locked' });
     }
-    for (const id of this.openSubs()) entries.push({ id, kind: 'sub' });
+    if (!onlyMain) for (const id of this.openSubs()) entries.push({ id, kind: 'sub' });
     if (!entries.length) { await UI.say({ text: T.boardEmpty }); UI.msg.hide(); return null; }
 
     const items = entries.map(e => {
@@ -87,7 +90,8 @@ const Mission = {
       };
     });
     const gap = Flags.get('공백기') ? `   ${fillText(T.boardGap, { n: Flags.get('공백기_일수') })}` : '';
-    const title = `${T.boardTitle}   ${fillText(T.dayLabel, { day: Day.get() })}${gap}`;
+    const clock = Flags.get('시각') ? `   ${Flags.get('시각')}` : '';
+    const title = `${onlyMain ? T.boardTitleCamp : T.boardTitle}   ${fillText(T.dayLabel, { day: Day.get() })}${onlyMain ? clock : gap}`;
     const w = UI.openList({ x: 40, y: 236, w: SCREEN_W - 80, rows: 7, items, title, alpha: 1,
       helpBox: { x: 40, y: 24, w: SCREEN_W - 80, h: 200 } });
     try {
@@ -139,17 +143,20 @@ const Mission = {
     const cur = this.current();
     if (!cur) { Loader.warn('임무 완료: 진행 중인 임무가 없습니다'); return; }
     const T = DATA.texts, m = this.def(cur.id) || {};
+    if (Field.frozen) Field.freeze(false);   // 정지 연출 중이면 풀어야 장막·이동 연출이 돈다
     if (cur.veil) await Field.veilUp();
     UI.msg.hide();
-    // 보상
+    // 보상 (silentClear: 결과 창 없이 조용히 — 마지막 막처럼 분위기를 끊지 않을 때)
     const r = m.reward || {};
     const lines = [fillText(T.missionCleared, { name: m.name || cur.id }), ''];
     let res = [];
     if (r.exp) { res = Party.giveExp(r.exp, 'all'); lines.push(`경험치  +${r.exp}`); }
     if (r.yen) { Inv.addYen(r.yen); lines.push(`${T.currency}  +${r.yen}`); }
     for (const [id, n] of Object.entries(r.items || {})) { Inv.add(id, n); lines.push(`${Inv.name(id)}  ×${n}`); }
-    await UI.showText(158, 150, 500, 60 + lines.length * 32, lines.join('\n'), { size: 21 });
-    await Party.announce(res);
+    if (!m.silentClear) {
+      await UI.showText(158, 150, 500, 60 + lines.length * 32, lines.join('\n'), { size: 21 });
+      await Party.announce(res);
+    }
     // 기록
     Flags.add('임무완료_' + cur.id, 1);
     if (m.kind === 'main') Flags.add('메인진행', 1);
@@ -163,6 +170,13 @@ const Mission = {
     if (!cur || !cur.prevGap) return;
     Flags.set('공백기', cur.prevGap.gap);
     Flags.set('공백기_일수', cur.prevGap.days);
+  },
+
+  // 패배 후 세이브가 없을 때 돌아갈 곳: data/config 의 defeatHome 중 조건이 맞는 첫 곳, 없으면 시작 지점
+  defeatHome() {
+    const cfg = DATA.config;
+    const h = (cfg.defeatHome || []).find(x => Cond.test(x.if));
+    return h ? { map: h.map, pos: h.pos, dir: h.dir || 'down' } : { map: cfg.startMap, pos: cfg.startPos, dir: cfg.startDir };
   },
 
   // 패배 후 세이브가 없을 때: 임무를 없던 일로 (게스트 빠짐, 공백기 복구)
@@ -181,6 +195,7 @@ const Mission = {
   async retreat(run) {
     const cur = this.current();
     if (!cur) return;
+    if (Field.frozen) Field.freeze(false);
     if (cur.veil) await Field.veilUp();
     this.restoreGap(cur);
     await this.goHome(cur, this.def(cur.id) || {}, run, null);
@@ -196,8 +211,11 @@ const Mission = {
     const map = back.map || back.mapId;
     const pos = back.pos || [back.x, back.y];
     await Field.warp(map, pos[0], pos[1], back.dir || 'down', { fade: true });
-    if (Field.faded) await Field.fade('in', 20);
-    if (DATA.config.missionTakesDay !== false) Day.next();
+    // silentClear 임무(마지막 막)는 어두운 채로 다음 장면(엔딩)으로
+    if (Field.faded && !m.silentClear) await Field.fade('in', 20);
+    // 날짜: 임무의 takesDay 가 우선, 없으면 data/config 의 missionTakesDay
+    const takes = m.takesDay !== undefined ? m.takesDay : DATA.config.missionTakesDay !== false;
+    if (takes) Day.next();
     if (opt.gapStart) { Flags.set('공백기', true); Flags.set('공백기_일수', 0); }
     if (afterScene) await this.scene(afterScene, run);
   },

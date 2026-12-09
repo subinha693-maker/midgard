@@ -3,6 +3,7 @@
 // 보이는 글: data/actors/oc.js (name, grade, difficulty, technique, techLine, kanyaLine)
 //            data/script/oc_select.js (칸야의 앞뒤 대사)
 const DIFF_COLOR = { '쉬움': '#8fe3a0', '보통': '#ffd27a', '어려움': '#ff7a8a' };
+const BLACK_CARD = '__black';
 
 class OCSelectScene extends Phaser.Scene {
   constructor() { super('OCSelect'); }
@@ -25,6 +26,10 @@ class OCSelectScene extends Phaser.Scene {
   create() {
     const W = SCREEN_W, H = SCREEN_H;
     this.keys = Object.keys(DATA.oc);
+    // 진 루트 자리: 4명 모두 클리어하면 검은 다섯 번째 칸 (data/config 의 trueRoute) — 지금은 고를 수 없음
+    const tr = DATA.config.trueRoute;
+    if (tr && Cond.test(tr.if)) this.keys.push(BLACK_CARD);
+    this.cardW = this.keys.length > 4 ? 148 : 182;
     this.cur = 0;
     this.cards = [];
     this.ui = [];
@@ -63,11 +68,32 @@ class OCSelectScene extends Phaser.Scene {
     this.spot = this.add.ellipse(0, 400, 230, 70, 0xfff0c8, 0.10).setDepth(1);
   }
 
-  cardX(i) { const n = this.keys.length, w = 182, gap = 12; return (SCREEN_W - (n * w + (n - 1) * gap)) / 2 + i * (w + gap); }
+  cardX(i) { const n = this.keys.length, w = this.cardW, gap = 12; return (SCREEN_W - (n * w + (n - 1) * gap)) / 2 + i * (w + gap); }
+
+  // 검은 빈칸 (진 루트 자리)
+  makeBlackCard(i) {
+    const w = this.cardW, h = 290;
+    const c = this.add.container(this.cardX(i) + w / 2, 300).setDepth(10);
+    c.setSize(w, h);
+    const bg = this.add.graphics();
+    c.draw = (sel) => {
+      bg.clear();
+      bg.fillStyle(0x000000, 1);
+      bg.fillRoundedRect(-w / 2, -h / 2, w, h, 8);
+      bg.lineStyle(sel ? 3 : 1, sel ? 0x6a6a6a : 0x2a2a2a, 1);
+      bg.strokeRoundedRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 8);
+    };
+    c.add(bg);
+    c.add(makeText(this, 0, -14, '?', { size: 34, color: '#3a3a3a', origin: [0.5, 0.5] }));
+    c.setInteractive();
+    c.on('pointerdown', () => { if (!this.picking) return; if (this.cur === i) this.pick(); else this.select(i); });
+    return c;
+  }
 
   makeCard(i) {
+    if (this.keys[i] === BLACK_CARD) return this.makeBlackCard(i);
     const oc = DATA.oc[this.keys[i]];
-    const w = 182, h = 290;
+    const w = this.cardW, h = 290;
     const c = this.add.container(this.cardX(i) + w / 2, 300).setDepth(10);
     c.setSize(w, h);
     const bg = this.add.graphics();
@@ -92,7 +118,8 @@ class OCSelectScene extends Phaser.Scene {
     c.add(c.sprite);
     c.add(makeText(this, 0, y0 + 130, oc.name, { size: 20, origin: [0.5, 0] }));
     c.add(makeText(this, 0, y0 + 160, `${DATA.texts.ocCardTech} · ${oc.technique || '?'}`, { size: 16, color: s.nameColor, origin: [0.5, 0] }));
-    c.add(makeText(this, 0, y0 + 186, oc.techLine || '', { size: 14, wrap: w - 26, align: 'center', lineSpacing: 3, origin: [0.5, 0], color: '#e6dcea' }));
+    const narrow = w < 170;   // 다섯 칸일 때는 설명 글씨를 줄여 칸 안에 들어가게
+    c.add(makeText(this, 0, y0 + 186, oc.techLine || '', { size: narrow ? 12 : 14, wrap: w - (narrow ? 18 : 26), align: 'center', lineSpacing: narrow ? 1 : 3, origin: [0.5, 0], color: '#e6dcea' }));
     c.add(makeText(this, 0, y0 + h - 26, `${DATA.texts.ocCardStart} Lv ${oc.startLevel} · ${oc.weaponType}`, { size: 13, color: s.disabled, origin: [0.5, 0] }));
     c.setInteractive();
     c.on('pointerdown', () => { if (!this.picking) return; if (this.cur === i) this.pick(); else this.select(i); });
@@ -113,12 +140,13 @@ class OCSelectScene extends Phaser.Scene {
       if (!sel && c.info) c.sprite.setFrame(spriteFrame(c.info, 'down', 1));
       this.tweens.add({ targets: c, y: sel ? 286 : 300, scale: sel ? 1.04 : 1, alpha: sel ? 1 : 0.62, duration: 160, ease: 'Quad.out' });
     });
-    const x = this.cardX(i) + 91;
+    const x = this.cardX(i) + this.cardW / 2;
     this.spot.setPosition(x, 440);
     this.lightCone(x);
     const oc = DATA.oc[this.keys[i]];
-    if (this.bubble) this.bubble.setText(oc.kanyaLine || '');
-    if (this.detail) this.detail.setText(this.describe(oc));
+    const tr = DATA.config.trueRoute || {};
+    if (this.bubble) this.bubble.setText(oc ? (oc.kanyaLine || '') : (tr.bubble || ''));
+    if (this.detail) this.detail.setText(oc ? this.describe(oc) : (tr.detail || ''));
   }
 
   lightCone(x) {
@@ -190,6 +218,15 @@ class OCSelectScene extends Phaser.Scene {
   async pick() {
     if (!this.picking) return;
     this.stopPick();
+    // 검은 칸: 아직 고를 수 없음
+    if (this.keys[this.cur] === BLACK_CARD) {
+      this.detail.setVisible(false); this.help.setVisible(false); this.bubble.setVisible(false); this.tail.setVisible(false);
+      await UI.say({ name: '???', text: fillText((DATA.config.trueRoute || {}).lockedLine || '……') });
+      UI.msg.hide();
+      this.detail.setVisible(true); this.help.setVisible(true); this.bubble.setVisible(true); this.tail.setVisible(true);
+      this.waitPick();
+      return;
+    }
     this.detail.setVisible(false); this.help.setVisible(false);
     const ok = await UI.confirm(DATA.texts.ocConfirm);
     UI.msg.hide();
@@ -199,6 +236,7 @@ class OCSelectScene extends Phaser.Scene {
     // 고르지 않은 카드는 칸야 쪽으로 걷히고, 고른 카드는 가운데로
     this.cards.forEach((c, k) => {
       if (k === this.cur) this.tweens.add({ targets: c, x: SCREEN_W / 2, y: 280, scale: 1.12, duration: 500, ease: 'Quad.inOut' });
+      else if (this.keys[k] === BLACK_CARD) this.tweens.add({ targets: c, alpha: 0, duration: 300 });
       else this.tweens.add({ targets: c, x: this.kanya.x + 40, y: 110, scale: 0.2, alpha: 0, angle: -25, duration: 400, delay: k * 60 });
     });
     if (this.cone) this.cone.destroy();

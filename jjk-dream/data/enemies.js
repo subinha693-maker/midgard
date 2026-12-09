@@ -242,6 +242,94 @@ DATA.enemies = {
     exp: 300, yen: 1400,
     skills: [ { id: "attack", rate: 2 }, { id: "triple_bite", rate: 1 } ],
   },
+  // ── 3장 (2018년 10월 31일, 시부야) ──
+  shibuya_curse: {
+    name: "번화가의 주령", grade: "2급",
+    battler: "fishman", tint: "#d08ac0", scale: 1.6, y: 0, field: "hood_ghost",
+    stats: { hp: 1500, mp: 60, atk: 92, mat: 70, def: 50, mdf: 40, spd: 62, luk: 20 },
+    exp: 260, yen: 500, drops: [ { item: "painkiller", chance: 0.3 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "curse_bite", rate: 1 } ],
+  },
+  shibuya_swarm: {
+    name: "몰려든 주령", grade: "2급",
+    battler: "bat_demon", tint: "#e0a060", scale: 1.8, y: -40, field: "bat",
+    stats: { hp: 1100, mp: 40, atk: 86, mat: 60, def: 40, mdf: 36, spd: 80, luk: 24 },
+    exp: 200, yen: 380, drops: [ { item: "bandage", chance: 0.3 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "screech_fear", rate: 1, if: "once" } ],
+  },
+  shibuya_kaihen: {
+    name: "개변 인간", grade: "2급",
+    battler: "fishman", tint: "#c9b4e8", scale: 1.5, y: 0, field: "skeleton",
+    stats: { hp: 1300, mp: 30, atk: 96, mat: 30, def: 54, mdf: 30, spd: 54, luk: 10 },
+    exp: 240, yen: 420, drops: [ { item: "painkiller", chance: 0.3 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "spear_thrust", rate: 1 } ],
+  },
+  // 저주사 — 사람이라 일러스트 없음: battler 이름만 정해 두고, 그림이 없으면 맵 도트(sprite)를 크게 씀
+  curse_user: {
+    name: "저주사", grade: "저주사",
+    battler: "curse_user", sprite: "ef_dark_mage", spriteScale: 7, field: "dark_mage",
+    stats: { hp: 5200, mp: 300, atk: 96, mat: 120, def: 56, mdf: 70, spd: 70, luk: 40 },
+    exp: 900, yen: 3000,
+    skills: [ { id: "attack", rate: 2 }, { id: "cu_curse_shot", rate: 3 }, { id: "cu_bind_seal", rate: 1, if: "turn>=2" } ],
+  },
+  grade1_curse: {
+    name: "1급 주령", grade: "1급", boss: true,
+    battler: "chimera", tint: "#b0a0e0", scale: 1.5, y: 10, field: "eyeball",
+    stats: { hp: 9000, mp: 300, atk: 118, mat: 100, def: 64, mdf: 60, spd: 58, luk: 30 },
+    exp: 1600, yen: 4000, drops: [ { item: "talisman", chance: 1.0 } ],
+    skills: [ { id: "attack", rate: 2 }, { id: "g1_crush", rate: 2 }, { id: "g1_roar", rate: 1, if: "once" }, { id: "wing_gust", rate: 1, if: "hp<50%" } ],
+  },
+  // 카게 가문 사람 (사츠키 결말) — 사람이라 일러스트 없음
+  kage_retainer: {
+    name: "카게 가문 수하", grade: "가문",
+    battler: "kage_retainer", sprite: "ef_monk", spriteScale: 6, field: "monk",
+    stats: { hp: 1400, mp: 80, atk: 100, mat: 40, def: 46, mdf: 40, spd: 90, luk: 40 },
+    exp: 260, yen: 600,
+    skills: [ { id: "attack", rate: 3 }, { id: "kage_needle", rate: 1 } ],
+  },
+  kage_envoy: {
+    name: "카게 가문의 사자", grade: "가문", boss: true,
+    battler: "kage_envoy", sprite: "ef_monk", spriteScale: 8, tint: "#9a90b0", field: "monk",
+    stats: { hp: 7500, mp: 400, atk: 128, mat: 60, def: 60, mdf: 56, spd: 120, luk: 60 },
+    exp: 2200, yen: 6000,
+    skills: [ { id: "attack", rate: 2 }, { id: "kage_needle", rate: 2 }, { id: "kage_vanish", rate: 1, if: "turn>=2" },
+              { id: "kage_execution", rate: 2, if: "hp<50%" } ],
+  },
+  // 요루 결말 — 역 지하의 주령
+  subway_curse: {
+    name: "지하 승강장의 주령", grade: "1급", boss: true,
+    battler: "jellyfish", tint: "#80a0d0", scale: 2.2, y: -20, field: "ice_ghost",
+    stats: { hp: 10000, mp: 400, atk: 110, mat: 120, def: 60, mdf: 66, spd: 66, luk: 30 },
+    exp: 2200, yen: 5000,
+    skills: [ { id: "attack", rate: 2 }, { id: "bind_tentacle", rate: 2 }, { id: "g1_roar", rate: 1, if: "once" }, { id: "rot_technique", rate: 1, if: "turn>=3" } ],
+  },
+  // 사키 결말 — 바닷물 냄새의 1급 주령
+  sea_curse: {
+    name: "바다 비린내의 주령", grade: "1급", boss: true,
+    battler: "fishman", tint: "#60b0b0", scale: 1.9, y: 0, field: "fishman",
+    stats: { hp: 11000, mp: 500, atk: 104, mat: 130, def: 58, mdf: 70, spd: 60, luk: 30 },
+    exp: 2400, yen: 6000,
+    skills: [ { id: "attack", rate: 2 }, { id: "sea_tide", rate: 2 }, { id: "triple_bite", rate: 1 } ],
+  },
+  // 히로 결말 — 무너진 건물의 주령 (버티기)
+  ruin_curse: {
+    name: "무너진 건물의 주령", grade: "특급(?)", boss: true,
+    battler: "cerberus", tint: "#a08070", scale: 1.8, y: 10, field: "red_demon",
+    stats: { hp: 30000, mp: 500, atk: 120, mat: 110, def: 80, mdf: 70, spd: 64, luk: 30 },
+    exp: 2400, yen: 4000,
+    skills: [ { id: "attack", rate: 2 }, { id: "g1_crush", rate: 2 }, { id: "ruin_collapse", rate: 1, if: "turn>=2" } ],
+  },
+  // 마허라가 (특급 식신) — adapt: 같은 속성(스킬의 elem, 없으면 체술/술식/흑섬)으로 맞을수록 피해가 줄어듦
+  //   per : 한 번 더 맞을 때마다 줄어드는 비율 / min : 최소 배율
+  mahoraga: {
+    name: "팔악검 이계신장 마허라가", grade: "특급", boss: true,
+    battler: "chimera", tint: "#f0eee0", scale: 1.7, y: 10, field: "gargoyle",
+    stats: { hp: 99999, mp: 999, atk: 150, mat: 120, def: 110, mdf: 110, spd: 72, luk: 50 },
+    adapt: { per: 0.25, min: 0.2 },
+    exp: 3000, yen: 0,
+    skills: [ { id: "attack", rate: 2 }, { id: "mahoraga_blade", rate: 3 }, { id: "mahoraga_wheel", rate: 1, if: "turn>=2" } ],
+  },
+
 };
 
 /* 아직 짝이 없는 맵 도트 (assets/enemies/field/) — 나중에 적·NPC로 쓰기

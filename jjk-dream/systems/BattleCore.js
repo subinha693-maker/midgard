@@ -78,7 +78,7 @@ class Battler {
   }
 
   skillIds() {
-    if (this.isAlly) return Party.skills(this.member);
+    if (this.isAlly) return Party.skills(this.member).concat(this.battle.grantedSkills(this));
     return (this.def.skills || []).map(s => s.id);
   }
   passive(field) {
@@ -133,6 +133,11 @@ class Battle {
     if (by === 'leader') return this.leaderTurns;
     if (by === 'enemy') return this.enemyTurns;
     return this.rounds;
+  }
+
+  // 무리의 grantSkills: 이 전투에서만 생기는 스킬 [{ who: OCid, id: 스킬ID, fromRound: N }]
+  grantedSkills(b) {
+    return (this.troop.grantSkills || []).filter(g => g.who === b.id && this.rounds >= (g.fromRound || 0)).map(g => g.id);
   }
 
   all() { return this.allies.concat(this.enemies); }
@@ -268,7 +273,15 @@ class Battle {
     if (b === this.allies[0]) this.leaderTurns++;
     if (b === this.enemies.find(x => x.alive) || (!b.isAlly && !this.enemies.some(x => x.alive))) this.enemyTurns++;
     this.roundActed.add(b);
-    if (this.alive().every(x => this.roundActed.has(x))) { this.rounds++; this.roundActed.clear(); }
+    if (this.alive().every(x => this.roundActed.has(x))) {
+      this.rounds++; this.roundActed.clear();
+      // 이번 라운드에 새로 열린 전용 스킬 알림
+      for (const g of this.troop.grantSkills || []) {
+        if (g.fromRound !== this.rounds) continue;
+        const a = this.allies.find(x => x.id === g.who && x.alive);
+        if (a && DATA.skills[g.id]) this.push({ k: 'banner', text: g.text || `${a.name} — 「${DATA.skills[g.id].name}」 을(를) 쓸 수 있다` });
+      }
+    }
     // 상태 지속 줄이기 (자기 행동 중에 건 것은 이번엔 줄지 않음)
     const expired = [];
     b.states = b.states.filter(s => {
@@ -492,6 +505,9 @@ class Battle {
     }
     // 공격하면 은신 풀림 (영역 무음묵화 중에는 그대로)
     if (offensive) for (const st of b.states.slice()) if (b.stateDef(st).breakOnAttack) this.removeState(b, st.id);
+    // 이벤트 스킬: 쓰면 변수를 켜고(setFlag) 전투를 이긴 것으로 끝냄(endBattle)
+    if (s.setFlag) Flags.set(s.setFlag, true);
+    if (s.endBattle) { this.survived = true; this.result = 1; }
   }
 
   // 한 번 때리기 → 준 피해 (빗나가면 0)
@@ -518,6 +534,7 @@ class Battle {
     if (crit) dmg *= cfg.critMult;
     // 무음묵화: 벨 때마다 누적
     if (muon && a.domain && a.domain.stackDamage) { dmg *= 1 + a.domain.stackDamage * a.muonStacks; a.muonStacks++; }
+    dmg *= this.adaptRate(t, s);
     dmg = Math.max(cfg.min, Math.round(dmg));
     for (const d of t.defs()) if (d.damageRate) dmg = Math.max(cfg.min, Math.round(dmg * d.damageRate));
     const dealt = this.applyDamage(a, t, dmg, { crit, kokusen: s.type === '흑섬' });
@@ -526,6 +543,20 @@ class Battle {
       if (p) { a.focus = Math.min(this.cfg.focus.max, a.focus + p.onCritFocus); this.push({ k: 'state', target: a, text: `미학 · 집중 +${p.onCritFocus}`, color: '#ffd27a' }); }
     }
     return dealt;
+  }
+
+  // 적응 (적의 adapt: { per, min }) — 같은 속성(스킬의 elem, 없으면 type)으로 맞을수록 피해가 줄어든다.
+  // 스킬의 noAdapt: true 는 적응을 무시한다. 맞고 난 뒤 횟수가 늘어난다.
+  adaptRate(t, s) {
+    const ad = !t.isAlly && t.def.adapt;
+    if (!ad || s.noAdapt) return 1;
+    const key = s.elem || s.type || '체술';
+    t.adapted = t.adapted || {};
+    const n = t.adapted[key] || 0;
+    t.adapted[key] = n + 1;
+    if (n === 0) return 1;
+    if (n === 1) this.push({ k: 'msg', text: `${t.name}의 등 뒤 법진이 돌았다. 「${key}」 에 적응하기 시작했다.` });
+    return Math.max(ad.min ?? 0.2, 1 - (ad.per ?? 0.25) * n);
   }
 
   // 피해 적용 (되감기·생존 본능·시공단절 누적까지)
@@ -680,6 +711,11 @@ class Battle {
       m.mp = b.mp;
       m.focus = cfg.focus.keepAfterBattle ? b.focus : 0;
     }
+    // 무리의 trackUse: { 스킬ID: "변수" } — 아군이 그 스킬을 쓴 횟수를 변수에 적음 (대사 분기용)
+    //   (여러 스킬을 같은 변수에 적으면 합계)
+    const tracked = {};
+    for (const [sid, v] of Object.entries(this.troop.trackUse || {})) tracked[v] = (tracked[v] || 0) + this.allies.reduce((a, b) => a + (b.used[sid] || 0), 0);
+    for (const [v, n] of Object.entries(tracked)) Flags.set(v, n);
     if (this.result !== 1) return null;
     const dead = this.enemies.filter(e => !e.alive);
     const tr = this.troop;

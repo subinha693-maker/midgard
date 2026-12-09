@@ -23,6 +23,8 @@ class BootScene extends Phaser.Scene {
     const faces = new Set(Object.values(DATA.speakers || {}).map(s => s.portrait).filter(Boolean));
     for (const sc of Object.values(DATA.script)) for (const l of sc || []) if (l && l.portrait) faces.add(l.portrait);
     faces.forEach(p => this.load.image('face_' + p, `assets/faces/${p}.png`));
+    const skin = DATA.config.window.skin;
+    if (skin && skin.file) this.load.image('ui_window', skin.file);   // 창 무늬 (systems/Widgets.js 의 WinSkin)
     // 타일 시트
     for (const [k, s] of Object.entries(DATA.sheets || {})) this.load.image('sheet_' + k, s.file);
     // 적의 맵 도트 (심볼 인카운터용, 32×32 칸 3×4) → 도트 키 ef_<그림이름>

@@ -9,6 +9,8 @@
        "round"(기본) = 살아 있는 모두가 한 번씩 행동하면 1  /  "leader" = 파티 1번 행동 수  /  "enemy" = 적 대장(첫 적) 행동 수
        (요루의 가속처럼 주인공만 빨리 움직여도 전투가 일찍 끝나지 않게 기본은 round)
    · canEscape : false 면 도주 불가
+   · grantSkills : 이 전투에서만 생기는 스킬 [{ who: OCid, id: 스킬ID, fromRound: 몇 라운드부터, text: 열릴 때 글 }]
+   · trackUse  : { 스킬ID: "변수" } 아군이 그 스킬을 쓴 횟수를 전투 뒤 변수에 적음 (같은 변수면 합계)
    · bg      : 전투 배경 색 두 개 [위, 아래] (없으면 기본)
    ───────────────────────────────────────── */
 DATA.troops = {
@@ -68,6 +70,23 @@ DATA.troops = {
   sub_station:  { name: "지하도의 주령", enemies: ["station_curse", "bat_demon"], mode: "normal", canEscape: false },
   sub_rooftop:  { name: "옥상의 주령", enemies: ["cockatrice", "hospital_eye"], mode: "normal", canEscape: false },
 
+
+  // ── 3장 (시부야의 하룻밤) ──
+  shibuya_g2:   { name: "번화가의 주령들", enemies: ["shibuya_curse", "shibuya_swarm"], mode: "normal" },
+  shibuya_g2b:  { name: "몰려든 주령", enemies: ["shibuya_swarm", "shibuya_swarm", "shibuya_curse"], mode: "normal" },
+  shibuya_kaihen: { name: "개변 인간 무리", enemies: ["shibuya_kaihen", "shibuya_kaihen"], mode: "normal" },
+  shibuya_boss: { name: "저주사와 1급 주령", enemies: ["curse_user", "grade1_curse"], mode: "normal", canEscape: false, bg: ["#120a1e", "#3a1a3a"] },
+  kage_retainers: { name: "카게 가문 수하", enemies: ["kage_retainer", "kage_retainer"], mode: "normal", canEscape: false },
+  kage_boss:    { name: "카게 가문의 사자", enemies: ["kage_envoy", "kage_retainer"], mode: "normal", canEscape: false, bg: ["#0a0a12", "#24202e"] },
+  yoru_boss:    { name: "지하 승강장의 주령", enemies: ["subway_curse", "shibuya_kaihen"], mode: "normal", canEscape: false, bg: ["#0a1018", "#1e2a3a"] },
+  saki_boss:    { name: "바다 비린내의 주령", enemies: ["sea_curse", "shibuya_swarm"], mode: "normal", canEscape: false, bg: ["#0a1a1e", "#2a4a50"] },
+  // 히로: 5라운드 버티거나 체력을 30%까지 깎으면 끝. 반환원·반격 회귀를 쓴 횟수를 '히로_되감기_사용' 에 적음 (trackUse)
+  hiro_boss:    { name: "무너진 건물의 주령", enemies: ["ruin_curse"], mode: "survive", turns: 5, hpPct: 30, countBy: "round",
+                  canEscape: false, trackUse: { rewind_guard: "히로_되감기_사용", counter_rewind: "히로_되감기_사용" }, bg: ["#1a1410", "#3a2a20"] },
+  // 마허라가: 6라운드 버티면 스쿠나가 온다. 요루만 3라운드부터 '공간 베기 · 끝' (grantSkills, 쓰면 바로 끝)
+  mahoraga_survive: { name: "마허라가", enemies: ["mahoraga"], mode: "survive", turns: 6, countBy: "round", canEscape: false,
+                      grantSkills: [ { who: "yoru", id: "yoru_final_cut", fromRound: 3, text: "…아직, 한 번은 남았다. 「공간 베기 · 끝」" } ],
+                      bg: ["#0a0a0a", "#2a2626"] },
   // ── 임무용 (data/missions.js · 임무 맵의 encounter) ──
   park_g4:   { name: "공원의 잔챙이", enemies: ["wasp", "bat_demon"], mode: "normal" },
 };

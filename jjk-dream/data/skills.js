@@ -163,4 +163,34 @@ DATA.skills = {
   spear_thrust:  { name: "작살 찌르기", type: "체술", target: "enemy", formula: "a.atk * 3 - b.def", desc: "강한 찌르기.", anim: "slash_ice" },
   triple_bite:   { name: "세 번 물기", type: "체술", target: "enemy", formula: "a.atk * 1.3 - b.def", hits: 3, desc: "세 번 연속 공격.", anim: "claw_red" },
   wing_gust:     { name: "날개 돌풍", type: "술식", target: "enemies", formula: "a.mat * 2 - b.mdf", desc: "아군 전체 피해.", anim: "wind_blades" },
+
+  // ── 3장 ──
+  // 요루의 마지막 술식 — data/troops.js 의 mahoraga_survive 에서만 (grantSkills, 3라운드부터)
+  //  noAdapt: 마허라가의 적응을 무시 / setFlag: 쓰면 켜지는 변수 / endBattle: 쓰면 전투가 끝남(승리)
+  yoru_final_cut: { name: "공간 베기 · 끝", type: "술식", target: "enemy", cost: { hpPct: 20 }, formula: "a.atk * 12 + a.mat * 4",
+                    sureHit: true, crit: true, noAdapt: true, setFlag: "요루_공간베기", endBattle: true,
+                    states: [ { id: "brain", to: "self", turns: 3 } ],
+                    desc: "훔칠 시간이 남지 않은 머리로, 공간째 벤다. 적응할 틈을 주지 않는 일격.", anim: "wind_blades" },
+  // 마키 (게스트)
+  maki_polearm: { name: "언월도", type: "체술", target: "enemy", formula: "a.atk * 2.6 - b.def", sureHit: true,
+                  desc: "주구를 크게 휘둘러 벤다. 빗나가지 않는다.", anim: "slash_green" },
+  maki_sweep: { name: "휩쓸기", type: "체술", target: "enemies", formula: "a.atk * 1.6 - b.def",
+                desc: "적 전체를 쓸어 버린다.", anim: "wind_blades" },
+  // 적
+  cu_curse_shot: { name: "주력탄", type: "술식", target: "enemy", formula: "a.mat * 2.2 - b.mdf", desc: "주력을 뭉쳐 쏜다.", anim: "burst_fire" },
+  cu_bind_seal: { name: "봉인 부적", type: "술식", target: "enemy", states: [ { id: "ce_chaos", to: "target", turns: 2, chance: 0.6 } ],
+                  formula: "a.mat * 1.2 - b.mdf", desc: "술식을 묶는 부적.", anim: "magic_circle" },
+  g1_crush: { name: "짓누르기", type: "체술", target: "enemy", formula: "a.atk * 2.6 - b.def", desc: "무게로 짓누른다.", anim: "claw_red" },
+  g1_roar: { name: "포효", type: "술식", target: "enemies", formula: "a.mat * 1.2 - b.mdf", states: [ { id: "fear", to: "target", chance: 0.4, turns: 2 } ],
+             desc: "공포를 흩뿌리는 울음.", anim: "vortex_dark" },
+  kage_needle: { name: "그림자 바늘", type: "체술", target: "enemy", formula: "a.atk * 1.8 - b.def", states: [ { id: "bleed", to: "target", turns: 3, chance: 0.6 } ],
+                 desc: "소리 없이 꽂히는 바늘.", anim: "slash_ice" },
+  kage_vanish: { name: "기척 지우기", type: "술식", target: "self", states: [ { id: "hidden", to: "self", turns: 1 }, { id: "crit_next", to: "self" } ],
+                 desc: "기척을 지운다. 다음 공격은 급소.", anim: "sparkle_swirl" },
+  kage_execution: { name: "가문의 처단", type: "체술", target: "enemy", formula: "a.atk * 3.6 - b.def", desc: "가문이 '실패작'에게 내리는 일격.", anim: "slash_cyan" },
+  sea_tide: { name: "밀물", type: "술식", target: "enemies", formula: "a.mat * 1.6 - b.mdf", states: [ { id: "slow", to: "target", chance: 0.5, turns: 2 } ],
+              desc: "어디선가 바닷물이 밀려든다.", anim: "tornado" },
+  ruin_collapse: { name: "붕괴", type: "체술", target: "enemies", formula: "a.atk * 1.8 - b.def", desc: "천장이 무너져 내린다.", anim: "burst_fire" },
+  mahoraga_blade: { name: "퇴마의 검", type: "체술", target: "enemy", formula: "a.atk * 3 - b.def", desc: "오른팔의 검. 주령에게는 필살.", anim: "slash_cyan" },
+  mahoraga_wheel: { name: "법진 회전", type: "술식", target: "enemies", formula: "a.atk * 1.6 - b.def * 0.5", desc: "등 뒤의 법진이 돌며 주변을 휩쓴다.", anim: "magic_circle" },
 };

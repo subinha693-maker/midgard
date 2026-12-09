@@ -8,6 +8,8 @@ class FieldScene extends Phaser.Scene {
     window.Field = this;
     this.mapObjs = [];
     this.faded = false;
+    this.frozen = false;
+    this.freezeVeil = null;
     this.transferring = false;
     this.cursors = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SHIFT');
     this.input.keyboard.on('keydown', e => this.onKey(e));
@@ -30,6 +32,7 @@ class FieldScene extends Phaser.Scene {
 
   // ───────────── 맵 만들기 ─────────────
   loadMap(id) {
+    if (this.frozen) this.freeze(false);   // 정지 화면에서 다른 맵으로 가면 풀림
     let map = DATA.maps[id];
     if (!map) { Loader.warn(`맵 "${id}" 가 없습니다 (data/maps, manifest 확인)`); id = DATA.config.startMap; map = DATA.maps[id]; }
     this.mapObjs.forEach(o => o.destroy());
@@ -102,6 +105,10 @@ class FieldScene extends Phaser.Scene {
 
     // 별빛 공간 (map.space)
     this.buildSpace(map.space, W, H);
+
+    // 화면 색 (map.shade = { color, alpha }) — 밤거리 등
+    if (map.shade) this.mapObjs.push(this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, hexColor(map.shade.color || '#000000'), map.shade.alpha ?? 0.3)
+      .setOrigin(0).setScrollFactor(0).setDepth(940000));
 
     // 포털
     this.portals = map.portals || [];
@@ -453,6 +460,7 @@ class FieldScene extends Phaser.Scene {
 
   update(time, delta) {
     if (!Game.state) return;
+    if (this.frozen) { Game.state.playtime += delta / 1000; return; }
     this.updateSpace(delta);
     this.updateFloat(time);
     Game.state.playtime += delta / 1000;
@@ -635,6 +643,29 @@ class FieldScene extends Phaser.Scene {
     });
   }
 
+  // 정지: 모든 움직임·소리를 멈추고 화면을 바랜 정지 화면처럼 ({ freeze: true } / false)
+  freeze(on) {
+    this.frozen = on;
+    if (on) {
+      this.tweens.pauseAll();
+      this.anims.pauseAll();
+      this.sound.pauseAll();
+      if (!this.freezeVeil) {
+        const cam = this.cameras.main;
+        this.freezeVeil = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x9a9488, 0.55).setOrigin(0).setScrollFactor(0).setDepth(9000);
+        this.freezeVeil.setBlendMode(Phaser.BlendModes.MULTIPLY);
+        this.freezeLine = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H).setOrigin(0).setScrollFactor(0).setDepth(9001)
+          .setStrokeStyle(6, 0xffffff, 0.25);
+        cam.flash(200, 255, 255, 255);
+      }
+    } else {
+      this.tweens.resumeAll();
+      this.anims.resumeAll();
+      this.sound.resumeAll();
+      if (this.freezeVeil) { this.freezeVeil.destroy(); this.freezeLine.destroy(); this.freezeVeil = this.freezeLine = null; }
+    }
+  }
+
   shake(power, frames, wait = true) {
     const ms = frames * 1000 / 60;
     this.cameras.main.shake(ms, power / SCREEN_W);
@@ -665,12 +696,12 @@ class FieldScene extends Phaser.Scene {
     if (slot && Save.load(slot)) {
       this.scene.restart();
     } else {
-      // 저장한 적이 없으면 시작 지점으로
-      const cfg = DATA.config;
+      // 저장한 적이 없으면 시작 지점(3장 밤에는 시부야 천막)으로 — data/config 의 defeatHome
       Party.healAll();
       Mission.abandon();   // 공백기 상태 복구, 게스트 빠짐
-      Object.assign(Game.state, { x: cfg.startPos[0], y: cfg.startPos[1], dir: cfg.startDir });
-      this.loadMap(cfg.startMap);
+      const home = Mission.defeatHome();
+      Object.assign(Game.state, { x: home.pos[0], y: home.pos[1], dir: home.dir });
+      this.loadMap(home.map);
       await this.fade('in', 40, 'white');
     }
   }

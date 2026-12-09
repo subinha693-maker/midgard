@@ -16,7 +16,21 @@ DATA.config = {
 
   // 임무가 끝나면(완료·포기) 돌아오는 곳 (임무마다 returnTo 로 바꿀 수 있음)
   missionReturn: { map: "kogen_grounds", pos: [12, 8], dir: "down" },
-  missionTakesDay: true,   // 임무에서 돌아오면 하루가 지남
+  // 진 루트 자리: 이 조건이면 OC 선택 화면에 검은 다섯 번째 칸 (지금은 고르면 한 줄만)
+  trueRoute: {
+    if: "클리어_사츠키 >= 1 && 클리어_요루 >= 1 && 클리어_사키 >= 1 && 클리어_히로 >= 1",
+    bubble: "……",
+    detail: "",
+    lockedLine: "쉿. 아직은 아니예요.",
+  },
+  // 패배했는데 저장 기록이 없을 때 돌아갈 곳 (위에서부터 조건이 맞는 첫 곳, 없으면 startMap)
+  defeatHome: [
+    { if: "장 >= 3 && 메인진행 >= 7 && !3장_클리어", map: "shibuya_camp", pos: [6, 7], dir: "down" },
+  ],
+  missionTakesDay: true,   // 임무에서 돌아오면 하루가 지남 (임무마다 takesDay: false 로 끌 수 있음)
+
+  // 성별에 따라 바뀌는 호칭: 대사에 {형누나} 처럼 쓰면 고른 OC 의 gender 를 보고 [남, 여] 중 하나로 바뀜
+  honorifics: { 형누나: ["형", "누나"], 오빠언니: ["오빠", "언니"], 그녀석: ["그 녀석", "그 애"], 그사람: ["그", "그녀"] },
   // 장막 (임무 맵을 덮는 색)
   veil: { color: "#14081f", alpha: 0.38 },
   sellRate: 0.5,           // 상점에 팔 때 = 정가 × 이 값
@@ -60,6 +74,24 @@ DATA.config = {
     select: "#6b2c52",               // 고른 줄
     nameColor: "#ffd2e6",            // 이름표 글자
     disabled: "#7d6f80",             // 고를 수 없는 줄 글자
+    // 창 무늬 그림 (붉은 장식 테두리). 지우면(skin: null) 위의 색으로 그린 단순한 창으로 돌아감
+    //  · 숫자는 모두 그림(618×192) 위의 픽셀 위치 [x, y, 너비, 높이]
+    //  · scale: 창에 붙일 때의 크기 배율 (작은 창은 알아서 더 작게)
+    //  · corner: 네 모서리 조각 크기 / border: 왼·위·오른·아래 테두리 두께
+    skin: {
+      file: "assets/ui/window_skin.png",
+      scale: 0.5, minAlpha: 1,   // minAlpha: 창이 이보다 더 비치지 않게
+      shade: 0.45,                // 큰 창의 안쪽 무늬를 어둡게 (0 ~ 1)
+      corner: [60, 66],
+      border: [26, 31, 26, 34],
+      top:    [140, 0, 88, 31],
+      bottom: [140, 158, 88, 34],
+      left:   [0, 66, 26, 60],
+      right:  [592, 66, 26, 60],
+      center: [26, 32, 566, 125],   // 안쪽 무늬 (창을 덮도록 늘려 붙임)
+      topDeco:    [287, 0, 46, 35],
+      bottomDeco: [283, 152, 54, 40],
+    },
   },
 
   saveSlots: 3,
@@ -99,6 +131,8 @@ DATA.texts = {
   dayStart: "{day}일째 아침이 밝았다.",
   dayLabel: "{day}일째",
   boardTitle: "임무 게시판",
+  boardTitleCamp: "보조감독 이지치의 지령",
+  clockShow: "— {time} —",
   boardMain: "【메인】",
   boardSub: "【서브】",
   boardLocked: "— 아직 지령이 내려오지 않았다",

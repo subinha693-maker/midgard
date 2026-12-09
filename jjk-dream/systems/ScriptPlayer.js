@@ -59,7 +59,7 @@ const ScriptPlayer = {
       // 한 줄 조건 { ..., if: "조건" }
       if (L.if !== undefined && !Cond.test(L.if)) continue;
       // 그림이 바뀌는 동작이면 대화창을 닫는다 (대사·선택지·값 바꾸기는 그대로)
-      const keepMsg = ['say', 'text', 'choice', 'set', 'add', 'item', 'yen', 'join', 'leave', 'exp', 'oc', 'sound']
+      const keepMsg = ['say', 'text', 'choice', 'set', 'add', 'item', 'yen', 'join', 'leave', 'exp', 'oc', 'sound', 'clock', 'freeze']
         .some(k => k in L);
       if (!keepMsg) UI.msg.hide();
       // 검은 화면 내레이션 뒤에 그림이 바뀌는 동작이 오면 막을 걷는다 (대사·선택지·값 바꾸기·대기는 검은 화면 위에서 그대로)
@@ -186,6 +186,14 @@ const ScriptPlayer = {
       return;
     }
 
+    // ── 한 칸 물러서기 { stepBack: true } 주인공이 보고 있는 반대쪽으로 한 걸음 (출구에서 '계속한다' 등)
+    if ('stepBack' in L) {
+      const p = Field.player;
+      const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[p.dir] || 'down';
+      await Field.moveActor(p, { route: [back] }, DATA.config.moveFrames);
+      return;
+    }
+
     // ── 방향 바꾸기 { turn: "이름", dir: "left" | "player" }
     if ('turn' in L) {
       const a = Field.findActor(L.turn, run);
@@ -265,9 +273,28 @@ const ScriptPlayer = {
     // ── 알림 { notice: "글" }
     if ('notice' in L) { UI.toast(fillText(L.notice)); return; }
 
+    // ── 시각 { clock: "19:00" } → 변수 '시각' 에 적고 화면 구석에 잠깐 띄움
+    if ('clock' in L) { Flags.set('시각', L.clock); UI.toast(fillText(DATA.texts.clockShow, { time: L.clock })); return; }
+
+    // ── 정지 { freeze: true } 모든 것이 멈춘 듯 화면이 굳음 (소리도 끔) / { freeze: false } 풀기
+    if ('freeze' in L) { if (this.onField()) Field.freeze(!!L.freeze); return; }
+
+    // ── 타이틀로 { title: true } (엔딩 뒤) — 진행 중인 장면은 여기서 끝
+    if ('title' in L) {
+      run.stop = true;
+      if (this.onField()) await Field.fade('out', L.time ?? 60);
+      UI.msg.hide();
+      const mgr = UI.scene.scene.manager;
+      mgr.getScenes(true).forEach(sc => { if (sc.scene.key !== 'UI') sc.scene.stop(); });
+      UI.scene.scene.launch('Title');
+      UI.scene.scene.bringToTop('UI');
+      return;
+    }
+
     // ── 거점 생활 (systems/Town.js) ──
     // 임무 게시판 { board: true } → 고르면 그 임무를 시작
-    if ('board' in L) { const id = await Mission.board(); if (id) await Mission.start(id, run); return; }
+    //   { board: "main" } → 메인 임무만 (시부야 천막)
+    if ('board' in L) { const id = await Mission.board(L.board === 'main'); if (id) await Mission.start(id, run); return; }
     // 임무 { mission: "clear" } 완료·보상·귀환 / { mission: "retreat" } 포기 / { mission: "start", id: "m01" } 바로 시작
     if ('mission' in L) {
       if (L.mission === 'clear') await Mission.clear(run);

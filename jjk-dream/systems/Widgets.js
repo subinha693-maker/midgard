@@ -20,6 +20,74 @@ function makeText(scene, x, y, str, opt = {}) {
   return t;
 }
 
+// ── 창 무늬 (data/config 의 window.skin) ──
+// 장식 테두리 그림 한 장을 9칸으로 잘라 창 크기에 맞춰 붙인다.
+// 모서리는 그대로, 가장자리·안쪽은 좌우(위아래)로 뒤집어 가며 이어 붙여 이음매가 안 보이게.
+// 같은 크기의 창은 한 번 만든 그림을 다시 쓴다.
+const WinSkin = {
+  KEY: 'ui_window',
+  ok(scene) { const k = winStyle().skin; return !!(k && k.file && scene.textures.exists(this.KEY)); },
+  // 그림 조각을 뒤집어 두 배로 이은 캔버스 (mx: 좌우, my: 위아래)
+  mirrored(src, [x, y, w, h], mx, my) {
+    const cv = document.createElement('canvas');
+    cv.width = w * (mx ? 2 : 1); cv.height = h * (my ? 2 : 1);
+    const c = cv.getContext('2d');
+    const put = (fx, fy, dx, dy) => { c.save(); c.translate(dx + (fx ? w : 0), dy + (fy ? h : 0)); c.scale(fx ? -1 : 1, fy ? -1 : 1); c.drawImage(src, x, y, w, h, 0, 0, w, h); c.restore(); };
+    put(false, false, 0, 0);
+    if (mx) put(true, false, w, 0);
+    if (my) put(false, true, 0, h);
+    if (mx && my) put(true, true, w, h);
+    return cv;
+  },
+  key(scene, w, h) {
+    const k = `ui_win_${w}x${h}`;
+    if (scene.textures.exists(k)) return k;
+    const S = winStyle().skin, src = scene.textures.get(this.KEY).getSourceImage();
+    const [cw, ch] = S.corner, [bl, bt, br, bb] = S.border;
+    const sc = Math.min(S.scale, w / (cw * 2), h / (ch * 2));   // 작은 창은 테두리도 작게
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    this.cache = this.cache || {};
+    const pat = (name, rect, mx, my) => {
+      const id = name + rect.join(',');
+      if (!this.cache[id]) this.cache[id] = this.mirrored(src, rect, mx, my);
+      return c.createPattern(this.cache[id], 'repeat');
+    };
+    // 넓이 (x, y, w, h) 를 무늬로 채움 (무늬는 sc 배)
+    const fill = (p, x, y, fw, fh, ox = 0, oy = 0) => {
+      if (fw <= 0 || fh <= 0) return;
+      c.save(); c.beginPath(); c.rect(x, y, fw, fh); c.clip();
+      c.translate(x - ox * sc, y - oy * sc); c.scale(sc, sc); c.fillStyle = p;
+      c.fillRect(0, 0, fw / sc + ox + 2, fh / sc + oy + 2); c.restore();
+    };
+    const L = bl * sc, T = bt * sc, R = br * sc, B = bb * sc;
+    // 안쪽 무늬: 뒤집으면 무늬가 거꾸로 서므로, 창을 덮도록 한 번에 늘려 붙임 (가운데 기준)
+    const [qx, qy, qw, qh] = S.center, cs = Math.max(w / qw, h / qh);
+    c.drawImage(src, qx + (qw - w / cs) / 2, qy + (qh - h / cs) / 2, w / cs, h / cs, 0, 0, w, h);
+    // 큰 창일수록 무늬가 커지므로 조금 어둡게 덮어 글씨가 잘 보이게
+    const shade = (S.shade || 0) * Math.min(1, cs / 2);
+    if (shade > 0) { c.fillStyle = `rgba(0,0,0,${shade})`; c.fillRect(0, 0, w, h); }
+    fill(pat('t', S.top, true, false), 0, 0, w, T);
+    fill(pat('b', S.bottom, true, false), 0, h - B, w, B);
+    fill(pat('l', S.left, false, true), 0, 0, L, h);
+    fill(pat('r', S.right, false, true), w - R, 0, R, h);
+    // 가운데 장식 (창이 넓을 때만)
+    const deco = (r, y) => { const dw = r[2] * sc, dh = r[3] * sc; if (w > cw * sc * 2 + dw + 8) c.drawImage(src, r[0], r[1], r[2], r[3], (w - dw) / 2, y(dh), dw, dh); };
+    if (S.topDeco) deco(S.topDeco, () => 0);
+    if (S.bottomDeco) deco(S.bottomDeco, dh => h - dh);
+    // 네 모서리
+    const iw = src.width, ih = src.height, dw = cw * sc, dh = ch * sc;
+    c.drawImage(src, 0, 0, cw, ch, 0, 0, dw, dh);
+    c.drawImage(src, iw - cw, 0, cw, ch, w - dw, 0, dw, dh);
+    c.drawImage(src, 0, ih - ch, cw, ch, 0, h - dh, dw, dh);
+    c.drawImage(src, iw - cw, ih - ch, cw, ch, w - dw, h - dh, dw, dh);
+    scene.textures.addImage(k, cv);
+    return k;
+  },
+};
+
 // ── 기본 창 ──
 class Win extends Phaser.GameObjects.Container {
   constructor(scene, x, y, w, h, opt = {}) {
@@ -33,9 +101,17 @@ class Win extends Phaser.GameObjects.Container {
     this.setDepth(opt.depth || 100);
   }
   redraw() {
-    const s = winStyle();
+    const s = winStyle(), alpha = this.opt.alpha ?? s.alpha;
     this.g.clear();
-    this.g.fillStyle(hexColor(s.color), this.opt.alpha ?? s.alpha);
+    const w = Math.round(this.w), h = Math.round(this.h);
+    if (WinSkin.ok(this.scene) && w > 8 && h > 8) {
+      const k = WinSkin.key(this.scene, w, h);
+      if (!this.skin) { this.skin = this.scene.add.image(0, 0, k).setOrigin(0); this.addAt(this.skin, 0); }
+      else this.skin.setTexture(k);
+      this.skin.setAlpha(Math.max(alpha, s.skin.minAlpha ?? 0));
+      return;
+    }
+    this.g.fillStyle(hexColor(s.color), alpha);
     this.g.fillRoundedRect(0, 0, this.w, this.h, 6);
     this.g.lineStyle(2, hexColor(s.border), 1);
     this.g.strokeRoundedRect(1, 1, this.w - 2, this.h - 2, 6);
@@ -118,7 +194,7 @@ class ListWin extends Win {
     if (this.items.length) {
       const y = this.titleH + 10 + (this.index - this.top) * this.rowH;
       this.cursor.fillStyle(hexColor(s.select), this.active ? 0.95 : 0.45);
-      this.cursor.fillRoundedRect(10, y, this.w - 20, this.rowH, 4);
+      this.cursor.fillRoundedRect(14, y, this.w - 28, this.rowH, 4);
     }
     this.arrowUp.setVisible(this.top > 0);
     this.arrowDown.setVisible(this.top + this.visibleRows < this.items.length);

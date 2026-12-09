@@ -22,4 +22,9 @@ DATA.shops = {
       { item: "charm_luck",   if: "메인진행 >= 3 || 회차 >= 2", new: "메인진행 == 3" },
     ],
   },
+  // 3장 시부야 천막 — 보조감독관이 챙겨 온 비품
+  camp: {
+    name: "임시 천막 · 비품 상자",
+    goods: [ "painkiller", "bandage", "energy_drink", "talisman", "smoke_bomb" ],
+  },
 };

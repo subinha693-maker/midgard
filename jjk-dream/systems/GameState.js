@@ -37,6 +37,9 @@ function fillText(text, extra) {
     if (extra && key in extra) return extra[key];
     if (key === '주인공') return Game.ocName();
     if (key === '엔') return Game.state ? Game.state.yen : 0;
+    // 성별 호칭: {형누나} {오빠언니} 등 — data/config/game_config.js 의 honorifics
+    const hon = DATA.config.honorifics && DATA.config.honorifics[key];
+    if (hon) { const oc = Game.oc && Game.oc(); return oc && oc.gender === '여' ? hon[1] : hon[0]; }
     const v = Cond.value(key);
     return v === true ? '예' : v === false ? '아니오' : v;
   });

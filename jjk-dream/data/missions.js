@@ -1,6 +1,6 @@
 /* ─────────────────────────────────────────
-   임무 (교실의 임무 게시판에 붙는다) — 1장: 2018년 6~9월 / 2장: 2018년 9~10월
-   · 메인진행은 장을 넘어 이어진다: 1장 ①②③ = order 1~3, 2장 ①②③ = order 4~6
+   임무 (교실의 임무 게시판에 붙는다) — 1장: 2018년 6~9월 / 2장: 2018년 9~10월 / 3장: 10월 31일
+   · 메인진행은 장을 넘어 이어진다: 1장 ①②③ = order 1~3, 2장 ①②③ = order 4~6, 3장 ①②③ = order 7~9
    · kind   : "main"(메인) / "sub"(서브)
    · order  : 메인만. 메인진행 + 1 번째 임무가 게시판에 열린다 (한 번에 하나)
    · if     : 이 조건일 때만 게시판에 붙음 (메인은 조건이 안 맞으면 '아직 지령이 없다' 줄과 lockedHint 가 보임)
@@ -17,6 +17,10 @@
    · reward : { exp, yen, items: { 아이템ID: 개수 } }
    · clearSet : 완료하면 바꿀 플래그 { 이름: 값 }
    · returnTo : 돌아올 곳 { map, pos, dir } (없으면 data/config 의 missionReturn)
+   · takesDay : false 면 끝나도(포기해도) 날짜가 넘어가지 않음 (data/config 의 missionTakesDay 보다 우선)
+   · chapter  : 몇 장 임무인지. 3장(시부야의 하룻밤)부터는 chapter 가 3 이상인 서브만 게시판에 붙음
+   · silentClear : true 면 완료할 때 보상 결과 창을 띄우지 않음 (보상은 들어옴)
+   · 같은 order 의 메인이 여럿이면 if 가 맞는 첫 것이 열림 (3장 OC 결말처럼)
    임무를 끝내는 것은 필드 맵의 이벤트 장면 안에서 { mission: "clear" } 한 줄.
    끝낸 횟수는 조건식에서 완료:ch1_m1 로 읽는다.
    ───────────────────────────────────────── */
@@ -171,5 +175,82 @@ DATA.missions = {
     desc: "예전 그 폐교. 이번엔 옥상에 더 큰 것이 자리 잡았다. (공백기 2일째부터)",
     map: "mission_school", pos: [7, 12], dir: "up",
     reward: { exp: 1100, yen: 6000, items: { talisman: 1 } },
+  },
+
+
+  // ── 3장 메인 (2018년 10월 31일, 시부야의 하룻밤) ──
+  //  거점으로 돌아가지 않고 시부야 외곽의 임시 천막(shibuya_camp)으로 돌아온다. 날짜도 넘어가지 않는다.
+  ch3_m1: {
+    kind: "main", order: 7, chapter: 3, name: "시부야 · 장막", grade: "특급(?)",
+    place: "도쿄 · 시부야역 일대", client: "고전 상층부 · 보조감독관 이지치",
+    if: "장 >= 3",
+    lockedHint: "2장이 끝났다. 하룻밤 자고 나면 10월 31일이다.",
+    desc: "시부야역 일대에 일반인만 가두는 장막. 고죠 사토루 단독 투입.\n1학년과 함께 장막 바깥의 구조를 맡는다.",
+    map: "mission_shibuya_street", pos: [1, 7], dir: "right", guests: ["itadori_s", "megumi_s"], chant: "",
+    briefing: "ch3_m1_briefing", intro: "ch3_m1_intro", after: "ch3_m1_after",
+    returnTo: { map: "shibuya_camp", pos: [6, 7], dir: "down" }, takesDay: false,
+    reward: { exp: 6000, yen: 15000, items: { bandage: 2 } },
+    clearSet: { 고죠_봉인: true },
+  },
+  // 메인 ② — 고른 OC 의 결말 (같은 order, 선택OC 로 하나만 열림)
+  ch3_m2_satsuki: {
+    kind: "main", order: 8, chapter: 3, name: "칼집 밖", grade: "?",
+    place: "시부야 · 뒷골목", client: "—",
+    if: "장 >= 3 && 선택OC == 1",
+    lockedHint: "천막에서 숨을 고르자.",
+    desc: "혼란을 틈타 카게 가문에서 사람이 왔다고 한다.\n마키 선배가 같이 가 준다.",
+    map: "mission_shibuya_alley", pos: [1, 6], dir: "right", guests: ["maki"], chant: "",
+    briefing: "ch3_m2_satsuki_briefing", intro: "ch3_m2_satsuki_intro", after: "ch3_m2_after",
+    returnTo: { map: "shibuya_camp", pos: [6, 7], dir: "down" }, takesDay: false,
+    reward: { exp: 7000, yen: 10000 },
+    clearSet: { OC결말_봄: true },
+  },
+  ch3_m2_yoru: {
+    kind: "main", order: 8, chapter: 3, name: "훔친 시간", grade: "?",
+    place: "시부야역 · 지하 승강장", client: "—",
+    if: "장 >= 3 && 선택OC == 2",
+    lockedHint: "천막에서 숨을 고르자.",
+    desc: "봉인된 고죠 선생님은 지하 5층에 있다고 한다.\n시간을 훔쳐서라도 꺼낸다.",
+    map: "mission_shibuya_station", pos: [1, 6], dir: "right", guests: ["megumi_s"], chant: "",
+    briefing: "ch3_m2_yoru_briefing", intro: "ch3_m2_yoru_intro", after: "ch3_m2_after",
+    returnTo: { map: "shibuya_camp", pos: [6, 7], dir: "down" }, takesDay: false,
+    reward: { exp: 7000, yen: 10000 },
+    clearSet: { OC결말_봄: true },
+  },
+  ch3_m2_saki: {
+    kind: "main", order: 8, chapter: 3, name: "안개 끝에서", grade: "?",
+    place: "시부야 외곽 · 도쿄의 끝", client: "—",
+    if: "장 >= 3 && 선택OC == 3",
+    lockedHint: "천막에서 숨을 고르자.",
+    desc: "1급 주술사로서 가장 위험한 구역을 맡는다.\n나나미 씨가 같이 간다.",
+    map: "mission_shibuya_fog", pos: [1, 6], dir: "right", guests: ["nanami_s"], chant: "",
+    briefing: "ch3_m2_saki_briefing", intro: "ch3_m2_saki_intro", after: "ch3_m2_after",
+    returnTo: { map: "shibuya_camp", pos: [6, 7], dir: "down" }, takesDay: false,
+    reward: { exp: 7000, yen: 18000 },
+    clearSet: { OC결말_봄: true },
+  },
+  ch3_m2_hiro: {
+    kind: "main", order: 8, chapter: 3, name: "되감을 수 없는 것", grade: "?",
+    place: "시부야 · 무너진 빌딩", client: "—",
+    if: "장 >= 3 && 선택OC == 4",
+    lockedHint: "천막에서 숨을 고르자.",
+    desc: "무너진 빌딩 안에 사람이 남아 있다.\n이타도리와 함께 간다.",
+    map: "mission_shibuya_ruin", pos: [1, 7], dir: "right", guests: ["itadori_s"], chant: "",
+    briefing: "ch3_m2_hiro_briefing", intro: "ch3_m2_hiro_intro", after: "ch3_m2_after",
+    returnTo: { map: "shibuya_camp", pos: [6, 7], dir: "down" }, takesDay: false,
+    reward: { exp: 7000, yen: 10000 },
+    clearSet: { OC결말_봄: true },
+  },
+  // 메인 ③ — 마지막 막
+  ch3_m3: {
+    kind: "main", order: 9, chapter: 3, name: "마지막 막", grade: "특급",
+    place: "시부야역 · 지하 5층", client: "—",
+    if: "장 >= 3 && OC결말_봄",
+    lockedHint: "천막에서 숨을 고르자.",
+    desc: "메구미가 지하로 내려갔다는 연락이 끊겼다.\n23시. 다시 역으로.",
+    map: "mission_shibuya_b5f", pos: [1, 6], dir: "right", guests: ["megumi_s"], chant: "",
+    briefing: "ch3_m3_briefing", intro: "ch3_m3_intro", after: "ch3_end",
+    returnTo: { map: "shibuya_camp", pos: [6, 7], dir: "down" }, takesDay: false, silentClear: true,
+    reward: { exp: 0, yen: 0 },
   },
 };

@@ -43,4 +43,38 @@ DATA.guests = {
     desc: "교토 고전 3학년. 이상형을 묻는 남자. 손뼉 한 번으로 자리를 바꾼다.",
     ai: { style: "balanced", prefer: ["boogie_woogie"] },
   },
+  // ── 3장 (시부야) — 원작 게스트의 시부야 시점 (이름·모습은 같고 레벨만 높음) ──
+  itadori_s: {
+    name: "이타도리 유지", sprite: "itadori", grade: "1학년", weaponType: "맨손",
+    level: 26,
+    stats: { hp: 2600, mp: 200, atk: 220, mat: 60, def: 130, mdf: 90, spd: 170, luk: 70 },
+    skills: ["attack", "divergent_fist", "kokusen", "guest_endure"],
+    ai: { style: "attack", prefer: ["divergent_fist"] },
+    desc: "괴력의 1학년. 오늘 밤은 웃지 않는다.",
+  },
+  megumi_s: {
+    name: "후시구로 메구미", sprite: "megumi", grade: "1학년", weaponType: "식신",
+    level: 26,
+    stats: { hp: 2200, mp: 360, atk: 150, mat: 200, def: 110, mdf: 130, spd: 160, luk: 70 },
+    skills: ["attack", "gyokuken", "nue", "toad_shield"],
+    ai: { style: "support" },
+    desc: "말수 적은 1학년. 식신을 부르는 서포터.",
+  },
+  maki: {
+    name: "젠인 마키", sprite: "maki", grade: "2학년", weaponType: "주구",
+    level: 28,
+    stats: { hp: 2800, mp: 0, atk: 240, mat: 0, def: 130, mdf: 70, spd: 180, luk: 60 },
+    skills: ["attack", "maki_polearm", "maki_sweep", "guest_endure"],
+    ai: { style: "attack", prefer: ["maki_polearm"] },
+    desc: "주력이 없는 대신 주구를 다루는 2학년. 젠인 가문을 싫어한다.",
+  },
+  nanami_s: {
+    name: "나나미 켄토", sprite: "nanami", grade: "1급", weaponType: "둔기",
+    level: 34,
+    stats: { hp: 3000, mp: 300, atk: 220, mat: 120, def: 150, mdf: 120, spd: 130, luk: 50 },
+    skills: ["attack", "ratio_73", "overtime"],
+    ai: { style: "attack", prefer: ["ratio_73"] },
+    desc: "탈샐러리맨 1급 주술사. 오늘은 퇴근이 늦어진다.",
+  },
+
 };
