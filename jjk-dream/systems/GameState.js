@@ -6,7 +6,7 @@ const Game = {
     const cfg = DATA.config;
     Flags.resetSession();
     this.state = {
-      version: 1,
+      version: 2,   // 세이브 구조 버전 (바뀌면 SaveManager.migrate 에 변환 추가)
       oc: ocKey,
       mapId: cfg.startMap,
       x: cfg.startPos[0], y: cfg.startPos[1], dir: cfg.startDir || 'down',

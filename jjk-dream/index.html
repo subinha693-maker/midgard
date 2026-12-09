@@ -81,6 +81,7 @@
   <script src="systems/SaveManager.js"></script>
   <script src="systems/Widgets.js"></script>
   <script src="systems/FieldActor.js"></script>
+  <script src="systems/FieldSymbols.js"></script>
   <script src="systems/ScriptPlayer.js"></script>
   <script src="systems/BattleCore.js"></script>
   <script src="systems/Town.js"></script>
@@ -100,6 +101,6 @@
 
   <!-- 데이터 목록 → 데이터를 다 읽은 뒤 게임 시작 -->
   <script src="data/manifest.js"></script>
-  <script>TouchPad.init(); Loader.loadData(DATA_FILES).then(startGame);</script>
+  <script>TouchPad.init(); Loader.loadData(DATA_FILES).then(() => (window.DATA.config && DATA.config.debug && window.DATA_FILES_DEBUG) ? Loader.loadData(DATA_FILES_DEBUG) : null).then(startGame);</script>
 </body>
 </html>

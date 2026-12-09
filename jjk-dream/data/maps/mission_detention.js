@@ -27,7 +27,10 @@ DATA.maps.mission_detention = {
     { prop: "chair_front", at: [12, 12] },
     { prop: "desk_long", at: [11, 8] },
   ],
-  encounter: { troops: ["detention_g3"], steps: [14, 24], if: "임무중 && 진행임무 == \"ch1_m2\" && !소년원_조우" },
+  symbols: {
+    if: "임무중 && 진행임무 == \"ch1_m2\" && !소년원_조우",
+    list: [ { troop: "detention_g3", at: [3, 8], wander: 2 }, { troop: "detention_g3", at: [11, 13], wander: 2 } ],
+  },
   events: [
     // 안쪽: 특급 주령과 마주친다
     { id: "tokkyu", at: [6, 3], w: 3, mark: "goal", trigger: "touch",

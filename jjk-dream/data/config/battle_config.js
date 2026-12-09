@@ -18,7 +18,15 @@ DATA.battleConfig = {
     //   "speed" = 속도가 높은 쪽, "ally" = 아군 먼저
     tieBreak: ["speed", "ally"],
   },
-  previewTurns: 6,          // 화면 위 '다음 행동 순서' 칸 수
+  // 심볼 인카운터: 뒤를 잡으면 '선제'(아군 게이지 +gauge), 뒤를 잡히면 '기습'(적 게이지 +gauge)
+  advantage: { gauge: 50 },
+
+  // ── 동료 자동 행동 ──
+  // true  = 파티 1번(주인공)만 명령, 나머지는 알아서 움직임 / false = 모두 직접 명령
+  allyAuto: true,
+  allyPace: 0.5,            // 동료 행동 연출 속도 배율 (pace × 이 값. 작을수록 빠름)
+  allyAi: { healBelow: 0.35, keepMp: 0.30 },   // 체력 35% 이하면 회복 우선 · 주력 30%는 남김
+  // 버티기/지는 전투의 턴 세기는 data/troops.js 의 countBy: "round"(기본, 모두 한 번씩) | "leader"(주인공 행동) | "enemy"(적 대장 행동)
 
   // ── 집중 (0~100) ──
   focus: { max: 100, onHit: 10, onDamaged: 15, keepAfterBattle: false },

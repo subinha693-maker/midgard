@@ -1,6 +1,8 @@
 /* ─────────────────────────────────────────
    전투 이펙트(애니메이션) 목록 — 임시
-   · 그림: assets/effects/<file>.png  (쯔꾸르 MV 형식: 한 칸 192×192, 가로 5칸)
+   · 그림: assets/effects/<file>.png  (쯔꾸르 MV 형식, 가로 5칸)
+     용량을 줄이려고 반으로 줄여 둠: 한 칸 96×96 (원본 192×192 은 assets/source/effects_original/)
+     원본을 다시 쓰려면 effectFrame 을 192 로. 화면 크기는 자동으로 맞춰짐
    · frames : 재생할 칸 번호 [처음, 끝]  (왼쪽 위가 0, 오른쪽으로 0~4, 다음 줄 5~9 …)
    · fps    : 1초에 몇 칸 (높을수록 빠름)
    · scale  : 크기 배율
@@ -9,6 +11,8 @@
    · flash  : 맞는 순간 화면 번쩍임 색 (없으면 생략)
    · use    : 어디에 쓸지 메모 (스킬 파일에서는 anim: "아이디" 로 연결)
    ───────────────────────────────────────── */
+DATA.effectFrame = 96;   // 이펙트 그림 한 칸 크기 (px)
+
 DATA.animations = {
   slash_cyan: {
     file: "slash_cyan", frames: [0, 5], fps: 20, scale: 1.2, blend: "add",
@@ -53,7 +57,7 @@ DATA.animations = {
     use: "주령의 상태이상 술식(공포·속박) — 검은 소용돌이",
   },
   domain_dome: {
-    file: "domain_dome", frames: [0, 26], fps: 20, scale: 1.8, blend: "add",
+    file: "domain_dome", frames: [0, 26], fps: 20, scale: 1.8, blend: "add", always: true,   // always: 영역전개 연출에 늘 쓰므로 전투마다 미리 불러옴
     flash: "#ffffff",
     use: "영역전개 공통 — 돔이 닫히는 연출",
   },

@@ -108,9 +108,13 @@ const Mission = {
     if (!DATA.maps[m.map]) { Loader.warn(`임무 "${id}": 맵 "${m.map}" 이 없습니다`); return; }
     const st = Game.state;
     st.mission = { id, veil: false, back: { mapId: st.mapId, x: st.x, y: st.y, dir: st.dir } };
+    // 메인 임무는 공백기를 끝낸다. 후퇴·패배하면 되돌릴 수 있게 시작 전 값을 적어 둔다.
+    if (m.kind === 'main') {
+      st.mission.prevGap = { gap: !!Flags.get('공백기'), days: Number(Flags.get('공백기_일수')) || 0 };
+      Flags.set('공백기', false); Flags.set('공백기_일수', 0);
+    }
     Flags.set('진행임무', id);
     Flags.set('임무중', true);
-    if (m.kind === 'main') { Flags.set('공백기', false); Flags.set('공백기_일수', 0); }
     if (m.briefing) await this.scene(m.briefing, run);
     // 게스트 합류 (임무가 끝나면 자동으로 빠짐)
     for (const g of m.guests || []) if (Party.join(g)) UI.toast(fillText(DATA.texts.joined, { name: Party.name(g) }));
@@ -148,13 +152,29 @@ const Mission = {
     await Party.announce(res);
     // 기록
     Flags.add('임무완료_' + cur.id, 1);
-    if (m.kind === 'main') {
-      Flags.add('메인진행', 1);
-      Flags.set('공백기', true);
-      Flags.set('공백기_일수', 0);
-    }
+    if (m.kind === 'main') Flags.add('메인진행', 1);
     if (m.clearSet) for (const [k, v] of Object.entries(m.clearSet)) Flags.set(k, v);
-    await this.goHome(cur, m, run, m.after);
+    // 메인을 끝내면 공백기 시작. 돌아온 날이 공백기 0일째 (하루가 지난 뒤에 켠다)
+    await this.goHome(cur, m, run, m.after, { gapStart: m.kind === 'main' });
+  },
+
+  // 메인 임무를 끝내지 못했을 때 (후퇴·패배) 시작 전 공백기 상태로 되돌린다
+  restoreGap(cur) {
+    if (!cur || !cur.prevGap) return;
+    Flags.set('공백기', cur.prevGap.gap);
+    Flags.set('공백기_일수', cur.prevGap.days);
+  },
+
+  // 패배 후 세이브가 없을 때: 임무를 없던 일로 (게스트 빠짐, 공백기 복구)
+  abandon() {
+    const cur = this.current();
+    if (!cur) return;
+    this.restoreGap(cur);
+    const m = this.def(cur.id) || {};
+    if (m.guests || m.dropGuests) Game.state.party = Game.state.party.filter((p, i) => i === 0 || Party.isOC(p.id));
+    Game.state.mission = null;
+    Flags.set('진행임무', '');
+    Flags.set('임무중', false);
   },
 
   // 임무 포기 (보상 없음)
@@ -162,10 +182,11 @@ const Mission = {
     const cur = this.current();
     if (!cur) return;
     if (cur.veil) await Field.veilUp();
+    this.restoreGap(cur);
     await this.goHome(cur, this.def(cur.id) || {}, run, null);
   },
 
-  async goHome(cur, m, run, afterScene) {
+  async goHome(cur, m, run, afterScene, opt = {}) {
     Game.state.mission = null;
     // 임무 동안 합류한 게스트는 모두 빠진다 (게스트가 있었던 임무만)
     if (m.guests || m.dropGuests) Game.state.party = Game.state.party.filter((p, i) => i === 0 || Party.isOC(p.id));
@@ -177,6 +198,7 @@ const Mission = {
     await Field.warp(map, pos[0], pos[1], back.dir || 'down', { fade: true });
     if (Field.faded) await Field.fade('in', 20);
     if (DATA.config.missionTakesDay !== false) Day.next();
+    if (opt.gapStart) { Flags.set('공백기', true); Flags.set('공백기_일수', 0); }
     if (afterScene) await this.scene(afterScene, run);
   },
 };

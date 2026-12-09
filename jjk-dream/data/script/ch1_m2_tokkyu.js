@@ -16,6 +16,7 @@ DATA.script.ch1_m2_tokkyu = [
   { fade: "out", time: 20, color: "white" },
   { shake: 12, time: 40 },
   { say: "스쿠나", text: "애송이들. 꼴사납군." },
+  { text: "스쿠나의 시선이 잠깐 메구미에게 머물렀다. 입꼬리가 올라간다." },
   { fade: "in", time: 20 },
   { say: "메구미", text: "{주인공}, 나가자! 지금은 이타도리를 믿을 수밖에 없어!" },
   { say: "메구미", text: "옥견— 아니, 누에…? …아니, 이건 그 이름이 아니었는데." },

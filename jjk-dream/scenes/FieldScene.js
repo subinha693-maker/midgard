@@ -34,6 +34,7 @@ class FieldScene extends Phaser.Scene {
     if (!map) { Loader.warn(`맵 "${id}" 가 없습니다 (data/maps, manifest 확인)`); id = DATA.config.startMap; map = DATA.maps[id]; }
     this.mapObjs.forEach(o => o.destroy());
     this.mapObjs = [];
+    FieldSymbols.clear(this);
     (this.evList || []).forEach(ev => { if (ev.actor) ev.actor.destroy(); if (ev.mark) ev.mark.destroy(); });
     this.map = map;
     this.mapId = id;
@@ -125,8 +126,11 @@ class FieldScene extends Phaser.Scene {
     // 임무 중 장막이 내려와 있으면 거점 밖 맵을 어둡게
     const ms = Game.state.mission;
     this.setVeil(!!(ms && ms.veil && !map.base));
-    // 무작위 전투 걸음 수
+    // 무작위 전투 걸음 수 (옛 방식 encounter) / 심볼 인카운터 (symbols)
     this.resetEncounter();
+    this.autoVer = -1;
+    FieldSymbols.build(this);
+    FieldSymbols.applyStealth(this);
   }
 
   // ───────────── 별빛 공간 (dream_void 같은 맵) ─────────────
@@ -137,7 +141,8 @@ class FieldScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(-90);
     this.mapObjs.push(g);
     this.stars = { g, list: [], w: W * TILE, h: H * TILE };
-    for (let i = 0; i < (sp.stars || 60); i++) {
+    const nStars = Math.round((sp.stars || 60) * (DATA.config.mobile ? 0.5 : 1));
+    for (let i = 0; i < nStars; i++) {
       this.stars.list.push({ x: Math.random() * W * TILE, y: Math.random() * H * TILE,
         r: Math.random() < 0.15 ? 2 : 1, vx: -4 - Math.random() * 6, vy: -2 - Math.random() * 5,
         a: Math.random(), da: 0.2 + Math.random() * 0.6 });
@@ -403,6 +408,7 @@ class FieldScene extends Phaser.Scene {
     if (!this.inMap(x, y)) return false;
     if (mover === this.player && this.portalAt(x, y)) return true;
     if (this.solid[y][x]) return false;
+    if (mover === this.player && this.symbols && this.symbols.length && FieldSymbols.at(this, x, y)) return false;
     if (mover !== this.player && this.player.x === x && this.player.y === y) return false;
     for (const ev of this.eventsAt(x, y)) {
       if (ev.actor === mover) continue;
@@ -432,6 +438,7 @@ class FieldScene extends Phaser.Scene {
     if (DIRS[k] && !this.player.moving) { this.tryMove(k); return; }
     if (k === 'ok') this.checkAction();
     else if (k === 'cancel') Menu.openMain();
+    else if (DATA.config.stealth && e.code === DATA.config.stealth.key) FieldSymbols.toggleStealth(this);
     else if (e.code === 'F9' || e.code === 'Backquote') { e.preventDefault && e.preventDefault(); Debug.openMain(); }
   }
 
@@ -449,7 +456,9 @@ class FieldScene extends Phaser.Scene {
     this.updateSpace(delta);
     this.updateFloat(time);
     Game.state.playtime += delta / 1000;
-    if (this.busy() || this.player.moving) return;
+    if (this.busy()) return;
+    FieldSymbols.update(this, time);
+    if (this.player.moving || this.symBusy) return;
     if (this.checkAuto()) return;
     const dir = this.inputDir();
     if (dir) this.tryMove(dir);
@@ -462,12 +471,16 @@ class FieldScene extends Phaser.Scene {
     if (!this.passable(nx, ny, p)) {
       p.face(dir);
       Game.state.dir = dir;
+      // 맵의 적(심볼)에 부딪힘 → 전투
+      const sym = FieldSymbols.at(this, nx, ny);
+      if (sym) { FieldSymbols.contact(this, sym, 'player'); return; }
       // 부딪혀도 실행되는 이벤트 (touch)
       const ev = this.eventsAt(nx, ny).find(e => e.def.trigger === 'touch');
       if (ev) this.runEvent(ev);
       return;
     }
-    const frames = this.cursors.SHIFT.isDown ? DATA.config.dashFrames : DATA.config.moveFrames;
+    const stealth = FieldSymbols.stealthOn() && FieldSymbols.canStealth();
+    const frames = stealth ? (DATA.config.stealth.frames || 16) : this.cursors.SHIFT.isDown ? DATA.config.dashFrames : DATA.config.moveFrames;
     await p.moveStep(dir, frames);
     Object.assign(Game.state, { x: p.x, y: p.y, dir: p.dir });
     this.afterStep();
@@ -511,7 +524,11 @@ class FieldScene extends Phaser.Scene {
   }
 
   // 자동 실행 이벤트: 맵에 들어올 때마다 페이지 하나당 한 번
+  // (플래그가 바뀌었거나 30프레임마다만 조건을 다시 본다)
   checkAuto() {
+    this.autoFrames = (this.autoFrames || 0) + 1;
+    if (this.autoVer === Flags.ver && this.autoFrames < 30) return false;
+    this.autoVer = Flags.ver; this.autoFrames = 0;
     for (const ev of this.evList || []) {
       if (!ev.visible || ev.def.trigger !== 'auto') continue;
       const hit = this.pageOf(ev);
@@ -651,8 +668,7 @@ class FieldScene extends Phaser.Scene {
       // 저장한 적이 없으면 시작 지점으로
       const cfg = DATA.config;
       Party.healAll();
-      Game.state.mission = null;
-      Flags.set('진행임무', ''); Flags.set('임무중', false);
+      Mission.abandon();   // 공백기 상태 복구, 게스트 빠짐
       Object.assign(Game.state, { x: cfg.startPos[0], y: cfg.startPos[1], dir: cfg.startDir });
       this.loadMap(cfg.startMap);
       await this.fade('in', 40, 'white');

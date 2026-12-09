@@ -14,4 +14,5 @@ DATA.script.ch1_m3_ladder = [
   { warp: "mission_satomi", to: [7, 7], dir: "up" },
   { narrate: "사토미 고교. 요시노 준페이가 다니던 학교." },
   { text: "강당에 학생들이 쓰러져 있다. 그리고 단상 위에—" },
+  { jump: "ch1_m3_mahito" },
 ];

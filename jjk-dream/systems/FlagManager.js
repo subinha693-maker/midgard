@@ -7,6 +7,7 @@ const Flags = {
   persist: {},
   PERSIST_KEY: 'yumeno_dream_persist',
   listeners: [],
+  ver: 0,          // 값이 바뀔 때마다 +1 (필드가 조건을 다시 볼지 정할 때 씀)
 
   isPersistent(name) {
     const d = DATA.flags && DATA.flags[name];
@@ -28,6 +29,7 @@ const Flags = {
   },
 
   set(name, value) {
+    this.ver++;
     if (this.isPersistent(name)) {
       this.persist[name] = value;
       this.savePersist();
@@ -45,10 +47,10 @@ const Flags = {
   toggle(name) { this.set(name, !this.get(name)); },
 
   // 새 게임: 보통 값만 지움
-  resetSession() { this.values = {}; },
+  resetSession() { this.ver++; this.values = {}; },
 
   snapshot() { return JSON.parse(JSON.stringify(this.values)); },
-  restore(obj) { this.values = obj ? JSON.parse(JSON.stringify(obj)) : {}; },
+  restore(obj) { this.ver++; this.values = obj ? JSON.parse(JSON.stringify(obj)) : {}; },
 
   loadPersist() {
     try { this.persist = JSON.parse(localStorage.getItem(this.PERSIST_KEY)) || {}; }

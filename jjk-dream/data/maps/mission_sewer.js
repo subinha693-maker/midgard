@@ -19,7 +19,7 @@ DATA.maps.mission_sewer = {
     "TTTTTTTTTTTTTTTTTTTT",
   ],
   props: [],
-  encounter: { troops: ["sewer_kaihen", "sewer_kaihen2"], steps: [10, 18], if: "임무중 && 진행임무 == \"ch1_m3\"" },
+  symbols: { if: "임무중 && 진행임무 == \"ch1_m3\"", random: { count: 3, troops: ["sewer_kaihen", "sewer_kaihen2"] } },
   events: [
     { id: "kaihen", at: [12, 9], mark: "curse", show: "임무중 && !수로_개변_쓰러뜨림", pages: [ { run: "ch1_m3_kaihen" } ] },
     { id: "ladder", at: [18, 9], mark: "sign", show: "임무중", pages: [ { run: "ch1_m3_ladder" } ] },

@@ -15,7 +15,7 @@ class BootScene extends Phaser.Scene {
 
     // 걷기 도트
     for (const [key, sp] of Object.entries(DATA.sprites || {})) {
-      if (sp.from) continue;   // 다른 도트로 만드는 그림 (create 에서)
+      if (sp.from || !sp.file) continue;   // 다른 도트로 만드는 그림 (create 에서) / 적 도트 (아래)
       const f = sp.frame || 32;
       this.load.spritesheet('chr_' + key, `assets/characters/${sp.file}.png`, { frameWidth: f, frameHeight: f });
     }
@@ -25,13 +25,13 @@ class BootScene extends Phaser.Scene {
     faces.forEach(p => this.load.image('face_' + p, `assets/faces/${p}.png`));
     // 타일 시트
     for (const [k, s] of Object.entries(DATA.sheets || {})) this.load.image('sheet_' + k, s.file);
-    // 전투 이펙트 (192×192 칸, data/animations.js)
-    const fx = new Set(Object.values(DATA.animations || {}).map(a => a.file));
-    fx.forEach(f => this.load.spritesheet('fx_' + f, `assets/effects/${f}.png`, { frameWidth: 192, frameHeight: 192 }));
-    // 전투 일러스트
-    for (const [id, e] of Object.entries(DATA.enemies || {})) {
-      if (e.battler) this.load.image('battler_' + id, `assets/enemies/battlers/${e.battler}.png`);
-    }
+    // 적의 맵 도트 (심볼 인카운터용, 32×32 칸 3×4) → 도트 키 ef_<그림이름>
+    const fields = new Set(Object.values(DATA.enemies || {}).map(e => e.field).filter(Boolean));
+    fields.forEach(f => {
+      if (!DATA.sprites['ef_' + f]) DATA.sprites['ef_' + f] = { file: null, frame: 32 };
+      this.load.spritesheet('chr_ef_' + f, `assets/enemies/field/${f}.png`, { frameWidth: 32, frameHeight: 32 });
+    });
+    // 전투 이펙트·전투 일러스트는 여기서 부르지 않고 전투가 시작될 때 필요한 것만 (BattleScene.preload)
   }
 
   // sprites.js 에서 from 이 있는 도트: 원래 그림을 한 가지 색으로 칠한 실루엣

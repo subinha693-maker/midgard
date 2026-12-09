@@ -29,12 +29,14 @@ DATA.maps.mission_park = {
     { prop: "vending_blue", at: [20, 7] },
     { prop: "manhole",     at: [12, 9] },
   ],
-  encounter: { troops: ["park_g4"], steps: [12, 22], if: "임무중" },
+  symbols: { if: "임무중", random: { count: 3, troops: ["park_g4"] } },
   events: [
     { id: "exit", at: [0, 9], trigger: "touch", pages: [ { run: "mission_exit" } ] },
     // s02: 반복 퇴치
     { id: "s02", at: [17, 8], mark: "curse", show: "진행임무 == \"s02\"", pages: [ { run: "park_s02" } ] },
     // 공원 화장실 괴담 (오른쪽 끝 화장실 앞)
     { id: "toilet", at: [19, 8], mark: "curse", show: "진행임무 == \"sub_toilet\"", pages: [ { run: "sub_toilet_boss" } ] },
+    // 2장 요루 개인 서브 「같은 하루」
+    { id: "yoru", at: [16, 6], mark: "curse", show: "진행임무 == \"ch2_sub_yoru\"", pages: [ { run: "ch2_sub_yoru_boss" } ] },
   ],
 };

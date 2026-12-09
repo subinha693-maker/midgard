@@ -4,10 +4,12 @@ function startGame() {
   if (!window.Phaser) { Loader.report('<b>Phaser</b> 를 불러오지 못했습니다. 인터넷 연결 또는 lib/phaser.min.js 를 확인하세요.'); return; }
   if (!DATA.config) { Loader.report('<b>data/config/game_config.js</b> 를 읽지 못해 시작할 수 없습니다.'); return; }
   Flags.loadPersist();
+  // 핸드폰·태블릿: 화면 효과를 조금 줄여 가볍게 (별 수, 시야 검사 간격)
+  DATA.config.mobile = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 
   window.game = new Phaser.Game({
-    // file:// 로 열어도 그림이 보이도록 캔버스 렌더러 + 이미지 태그 로딩
-    type: Phaser.CANVAS,
+    // file:// 로 열면 캔버스 렌더러(WebGL 은 로컬 그림을 못 씀), http(s) 로 열면 WebGL 자동 선택
+    type: location.protocol === 'file:' ? Phaser.CANVAS : Phaser.AUTO,
     parent: 'game',
     width: 816,
     height: 624,
@@ -16,6 +18,8 @@ function startGame() {
     antialias: true,
     roundPixels: true,
     loader: { imageLoadType: 'HTMLImageElement' },
+    fps: { target: 60, smoothStep: true },
+    disableContextMenu: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { keyboard: { capture: [32, 37, 38, 39, 40, 9] } },
     scene: [BootScene, TitleScene, PrologueScene, OCSelectScene, FieldScene, BattleScene, UIScene],

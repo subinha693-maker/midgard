@@ -36,8 +36,27 @@ const Save = {
     }
   },
 
+  // 옛 세이브 변환 (저장 칸·키 이름은 그대로 — 예전에 남긴 기록이 사라지지 않게)
+  //  v1 → v2 (2장 추가)
+  //   · '장' 변수가 생김 (1장_클리어 세이브는 다음에 잘 때 2장 오프닝이 나온다)
+  //   · 1장 때 메인 임무에서 후퇴·패배하면 공백기가 꺼진 채로 남던 버그 복구
+  migrate(d) {
+    if (!d || !d.state) return d;
+    const st = d.state, f = d.flags = d.flags || {};
+    if (!st.version || st.version < 2) {
+      const main = Number(f['메인진행']) || 0;
+      if (main >= 1 && !f['임무중'] && !st.mission && !f['공백기'] && !f['1장_클리어']) {
+        f['공백기'] = true;
+        f['공백기_일수'] = Math.max(1, Number(f['공백기_일수']) || 0);
+      }
+      if (!('장' in f)) f['장'] = 1;
+      st.version = 2;
+    }
+    return d;
+  },
+
   load(i) {
-    const d = this.read(i);
+    const d = this.migrate(this.read(i));
     if (!d) return false;
     Game.state = d.state;
     Flags.restore(d.flags);
@@ -64,7 +83,7 @@ const Save = {
     const raw = sessionStorage.getItem(this.RESUME);
     sessionStorage.removeItem(this.RESUME);
     if (!raw) return false;
-    try { const d = JSON.parse(raw); Game.state = d.state; Flags.restore(d.flags); return true; }
+    try { const d = this.migrate(JSON.parse(raw)); Game.state = d.state; Flags.restore(d.flags); return true; }
     catch (e) { return false; }
   },
 };

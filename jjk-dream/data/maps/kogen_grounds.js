@@ -58,15 +58,20 @@ DATA.maps.kogen_grounds = {
   ],
   events: [
     // 이타도리: 운동장에서 몸을 풀고 있다 (진행에 따라 대사가 바뀜)
+    //  소년원 뒤 ~ 교류회 전에는 없음 (사토미에서 돌아왔지만 고죠가 숨겨 둠)
     { id: "itadori", name: "이타도리", sprite: "itadori", at: [6, 12], dir: "down",
-      show: "거점개방 && !파티:itadori && (!이타도리_사망 || 이타도리_부활)",
+      show: "거점개방 && !파티:itadori && (!이타도리_사망 || 교류회_공개)",
       pages: [ { run: "kogen_itadori" } ] },
     // 판다 자리 대신 마키 선배는 수련장에 있음. 운동장 동상
     { id: "statue", at: [9, 7], pages: [ { run: "kogen_statue" } ] },
-    // 칸야(???): 첫 메인 임무를 끝낸 뒤 동상 옆에 서 있다
-    { id: "kanya", name: "칸야", sprite: "kanya", at: [10, 7], dir: "down",
-      show: "메인진행 >= 1",
-      pages: [ { run: "kogen_kanya" } ] },
+    // 메구미: 1장 첫 임무 뒤 한 번, 이타도리 옆에서 (츠미키 이야기)
+    { id: "megumi_tsumiki", name: "메구미", sprite: "megumi", at: [7, 12], dir: "left",
+      show: "완료:ch1_m1 && !이타도리_사망 && !복선_츠미키 && !임무중 && !파티:itadori",
+      pages: [ { run: "kogen_megumi_tsumiki" } ] },
+    // 2장: 교류회 둘째 날 야구 (교류회가 끝난 뒤 한 번)
+    { id: "baseball", name: "마키", sprite: "maki", at: [6, 11], dir: "down",
+      show: "교류회_공개 && 야구_결과 == 0 && 메인진행 >= 5 && !임무중",
+      pages: [ { run: "kogen_baseball" } ] },
     // 자판기
     { id: "vending", at: [17, 14], w: 2, pages: [ { run: "kogen_vending" } ] },
   ],

@@ -27,6 +27,27 @@ DATA.config = {
   moveFrames: 13,   // 걸어서 한 칸에 걸리는 프레임. 작을수록 빠름
   dashFrames: 7,    // Shift 를 누르고 달릴 때
 
+  // 심볼 인카운터 (맵에 보이는 적. 맵의 symbols 에서 개별 값이 우선)
+  symbol: {
+    sight: 4,            // 이만큼(칸) 앞쪽 부채꼴 안에 들어오면 알아챔
+    cone: 0.45,          // 부채꼴 넓이 (1 = 정면 한 줄, 0 = 앞쪽 반원, -1 = 사방)
+    wander: 3,           // 처음 자리에서 이만큼(칸) 안을 어슬렁
+    wanderFrames: 22,    // 어슬렁거릴 때 한 칸 프레임
+    wanderRest: [40, 110], // 어슬렁 사이 쉬는 프레임 (최소, 최대)
+    chaseFrames: 10,     // 쫓아올 때 한 칸 프레임 (걷기 13보다 빠르고 달리기 7보다 느리게)
+    lose: 1.8,           // 거리가 sight × 이 값보다 멀어지면 놓침 → "?" 하고 돌아감
+    frozenMs: 2000,      // 도주하면 그 적은 이만큼 멈춤
+    checkEvery: 6,       // 시야 검사 간격 (프레임)
+  },
+  // 사츠키 '은신 걷기' (필드 메뉴 또는 C 키로 켜고 끔)
+  stealth: {
+    oc: "satsuki",       // 쓸 수 있는 OC
+    key: "KeyC",
+    sightRate: 0.5,      // 적이 알아채는 거리 배율
+    alpha: 0.5,          // 은신 중 주인공 도트 투명도
+    frames: 16,          // 은신 중 한 칸 프레임 (조금 느림)
+  },
+
   // 대화
   textSpeed: 2,     // 1프레임에 나오는 글자 수 (0 = 한 번에 다 나옴)
   font: "'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'WenQuanYi Zen Hei', sans-serif",
@@ -114,6 +135,11 @@ DATA.texts = {
   no: "아니오",
 
   menu: ["상태", "스킬", "아이템", "장비", "저장", "닫기"],
+  stealthOn: "은신 걷기: 켬",
+  stealthOff: "은신 걷기: 끔",
+  stealthMenu: "은신 걷기",
+  preemptive: "선제공격!",
+  ambushed: "기습당했다!",
   chooseMember: "누구에게?",
   noSkill: "익힌 스킬이 없다.",
   noItem: "가진 물건이 없다.",

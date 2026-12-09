@@ -7,7 +7,13 @@ const Menu = {
     if (this.open) return;
     this.open = true;
     const T = DATA.texts;
+    // 메뉴 줄: 상태 스킬 아이템 장비 저장 닫기 (+ 사츠키면 '은신 걷기'를 닫기 앞에)
+    const keys = ['status', 'skill', 'item', 'equip', 'save', 'close'];
     const cmds = T.menu.map(label => ({ label }));
+    if (FieldSymbols.canStealth()) {
+      keys.splice(5, 0, 'stealth');
+      cmds.splice(5, 0, { label: T.stealthMenu, right: Game.state.stealth ? '켬' : '끔' });
+    }
     const cmd = UI.openList({ x: 16, y: 16, w: 200, items: cmds });
     const summary = UI.panel(228, 16, SCREEN_W - 244, 470, '');
     const info = UI.panel(16, 16 + cmd.h + 12, 200, 92, '');
@@ -19,12 +25,14 @@ const Menu = {
     try {
       while (true) {
         const i = await cmd.choose();
-        if (i < 0 || i === 5) break;
-        if (i === 0) await this.statusScreen();
-        if (i === 1) await this.skillScreen();
-        if (i === 2) await this.itemScreen();
-        if (i === 3) await this.equipScreen();
-        if (i === 4) await UI.showText(228, 200, SCREEN_W - 244, 90, T.saveOnlyBed);
+        const k = keys[i];
+        if (i < 0 || k === 'close') break;
+        if (k === 'status') await this.statusScreen();
+        if (k === 'skill') await this.skillScreen();
+        if (k === 'item') await this.itemScreen();
+        if (k === 'equip') await this.equipScreen();
+        if (k === 'save') await UI.showText(228, 200, SCREEN_W - 244, 90, T.saveOnlyBed);
+        if (k === 'stealth') { FieldSymbols.toggleStealth(Field); break; }
         refresh();
       }
     } finally {

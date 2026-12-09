@@ -1,5 +1,6 @@
 /* ─────────────────────────────────────────
-   임무 (교실의 임무 게시판에 붙는다) — 1장: 2018년 6~9월
+   임무 (교실의 임무 게시판에 붙는다) — 1장: 2018년 6~9월 / 2장: 2018년 9~10월
+   · 메인진행은 장을 넘어 이어진다: 1장 ①②③ = order 1~3, 2장 ①②③ = order 4~6
    · kind   : "main"(메인) / "sub"(서브)
    · order  : 메인만. 메인진행 + 1 번째 임무가 게시판에 열린다 (한 번에 하나)
    · if     : 이 조건일 때만 게시판에 붙음 (메인은 조건이 안 맞으면 '아직 지령이 없다' 줄과 lockedHint 가 보임)
@@ -85,5 +86,90 @@ DATA.missions = {
     desc: "공원에 다시 꼬인 잔챙이 주령을 정리한다. 몇 번이든 받을 수 있다.",
     map: "mission_park", pos: [2, 9], dir: "right",
     reward: { exp: 150, yen: 600 },
+  },
+
+  // ── 2장 메인 (2018년 9~10월) ──
+  ch2_m1: {
+    kind: "main", order: 4, name: "준1급 승급 심사", grade: "준1급",
+    place: "사이타마 · 폐병원", client: "고죠 사토루 · 나나미 켄토(추천)",
+    if: "장 >= 2",
+    lockedHint: "1장이 끝났다. 하룻밤 자고 나면 9월이다.",
+    desc: "승급 심사 실전. 폐병원에 자리 잡은 준1급 주령을 혼자 힘으로 처리할 것.\n감독관으로 나나미가 동행.",
+    map: "mission_exam", pos: [7, 14], dir: "up", guests: ["nanami"],
+    briefing: "ch2_m1_briefing", intro: "ch2_m1_intro", after: "ch2_m1_after",
+    reward: { exp: 3000, yen: 15000, items: { talisman: 1 } },
+    clearSet: { 승급_합격: true },
+  },
+  ch2_m2: {
+    kind: "main", order: 5, name: "교토 자매교 교류회", grade: "특급(?)",
+    place: "도쿄 고전 · 교류회 숲", client: "고죠 사토루 · 야가 학장",
+    if: "공백기_일수 >= 1",
+    lockedHint: "교류회는 다음 주. 하루 쉬면 당일이다.",
+    desc: "교토 고전과의 단체전. 숲에 풀린 2급 주령을 먼저 처치한 쪽이 이긴다.\n…교토 쪽 분위기가 심상치 않다.",
+    map: "mission_kyoto_forest", pos: [2, 14], dir: "right", guests: ["megumi", "kugisaki"], chant: "",
+    briefing: "ch2_m2_briefing", intro: "ch2_m2_intro", after: "ch2_m2_after",
+    reward: { exp: 4000, yen: 10000, items: { bandage: 3 } },
+  },
+  ch2_m3: {
+    kind: "main", order: 6, name: "주태구상도 · 야소하치 다리", grade: "특급(?)",
+    place: "사이타마 · 야소하치 다리 아래 강가", client: "고전 사무국",
+    if: "공백기_일수 >= 3",
+    lockedHint: "교류회 뒤, 10월. 공백기 3일째부터 다음 지령. 서브 임무와 수련으로 시간을 보내자.",
+    desc: "다리 아래에서 실종이 잇따른다. 근처에서 특급 주물 '주태구상도'의 흔적.\n이타도리·노바라와 함께 간다.",
+    map: "mission_yasohachi", pos: [1, 3], dir: "right", guests: ["itadori", "kugisaki"],
+    briefing: "ch2_m3_briefing", intro: "ch2_m3_intro", after: "ch2_end",
+    reward: { exp: 5000, yen: 20000 },
+  },
+
+  // ── 2장 OC 개인 서브 (공백기 1일째부터, 고른 OC 것만) — 끝내면 균열 하나 ──
+  ch2_sub_satsuki: {
+    kind: "sub", name: "가문의 첫 일", grade: "2급", gapDay: 1,
+    place: "도쿄 · 뒷골목", client: "카게 가문",
+    if: "메인진행 >= 5 && 선택OC == 1",
+    desc: "가문에서 온 첫 의뢰. 상대는 주령이 아니라 사람이라고 한다.",
+    map: "mission_town", pos: [1, 6], dir: "right", intro: "ch2_sub_satsuki",
+    reward: { exp: 1500, yen: 8000 },
+  },
+  ch2_sub_yoru: {
+    kind: "sub", name: "같은 하루", grade: "2급", gapDay: 1,
+    place: "고전 근처 · 시민 공원", client: "고전 사무국",
+    if: "메인진행 >= 5 && 선택OC == 2",
+    desc: "공원의 주령 퇴치. 별일 아닌 임무다. …머리가 조금 아프다.",
+    map: "mission_park", pos: [2, 9], dir: "right", intro: "ch2_sub_yoru",
+    reward: { exp: 1500, yen: 6000 },
+  },
+  ch2_sub_saki: {
+    kind: "sub", name: "도쿄 밖 온천 의뢰", grade: "2급", gapDay: 1,
+    place: "군마 · 온천 마을 (기차로)", client: "온천 여관 주인",
+    if: "메인진행 >= 5 && 선택OC == 3",
+    desc: "도쿄 밖 온천 마을에서 온 의뢰. 기차로 두 시간.",
+    map: "mission_train", pos: [1, 4], dir: "right", intro: "ch2_sub_saki",
+    reward: { exp: 1500, yen: 9000, items: { energy_drink: 2 } },
+  },
+  ch2_sub_hiro: {
+    kind: "sub", name: "나카무라 본가", grade: "2급", gapDay: 1,
+    place: "치바 · 나카무라 본가", client: "나카무라 가문",
+    if: "메인진행 >= 5 && 선택OC == 4",
+    desc: "본가 창고에 주령이 산다는 연락. 오랜만에 집에 간다.",
+    map: "mission_nakamura", pos: [6, 9], dir: "up", intro: "ch2_sub_hiro",
+    reward: { exp: 1500, yen: 7000 },
+  },
+
+  // ── 2장 일반 서브 ──
+  ch2_sub_station: {
+    kind: "sub", name: "역 지하도의 주령", grade: "2급", gapDay: 0,
+    place: "도쿄 · 역 지하도", client: "철도 회사",
+    if: "메인진행 >= 4",
+    desc: "막차 뒤 지하도에서 쥐 떼 같은 소리가 난다고 한다.",
+    map: "mission_tunnel", pos: [1, 3], dir: "right",
+    reward: { exp: 900, yen: 5000, items: { painkiller: 2 } },
+  },
+  ch2_sub_rooftop: {
+    kind: "sub", name: "폐교 옥상의 주령", grade: "2급", gapDay: 2,
+    place: "고전 근처 · 폐교", client: "고전 사무국",
+    if: "메인진행 >= 5",
+    desc: "예전 그 폐교. 이번엔 옥상에 더 큰 것이 자리 잡았다. (공백기 2일째부터)",
+    map: "mission_school", pos: [7, 12], dir: "up",
+    reward: { exp: 1100, yen: 6000, items: { talisman: 1 } },
   },
 };

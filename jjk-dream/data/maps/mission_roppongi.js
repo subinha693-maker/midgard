@@ -30,7 +30,7 @@ DATA.maps.mission_roppongi = {
     { prop: "water_cooler", at: [16, 13] },
     { prop: "sofa_brown", at: [3, 13] },   // [6,10] 은 왼쪽 계단 통로를 막아서 옮김
   ],
-  encounter: { troops: ["g3_haikyo", "g3_haikyo2"], steps: [10, 18], if: "임무중 && 진행임무 == \"ch1_m1\"" },
+  symbols: { if: "임무중 && 진행임무 == \"ch1_m1\"", random: { count: 3, troops: ["g3_haikyo", "g3_haikyo2"] } },
   events: [
     { id: "boss", at: [8, 2], w: 2, mark: "curse", block: true,
       show: "임무중 && 진행임무 == \"ch1_m1\"", pages: [ { run: "ch1_m1_boss" } ] },

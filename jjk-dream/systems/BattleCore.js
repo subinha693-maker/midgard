@@ -102,7 +102,10 @@ class Battle {
     this.weather = null;          // { id, turns, caster, fresh }
     this.result = 0;
     this.current = null;
-    this.leaderTurns = 0;
+    this.leaderTurns = 0;         // 파티 1번 행동 수
+    this.enemyTurns = 0;          // 적 대장(살아 있는 첫 적) 행동 수
+    this.rounds = 0;              // 모두가 한 번씩 행동하면 1라운드
+    this.roundActed = new Set();
 
     this.allies = Game.state.party.map((m, i) => new Battler(this, 'ally', i, m));
     const ids = (this.troop.enemies || []).filter(id => {
@@ -118,6 +121,18 @@ class Battle {
     });
     const [g0, g1] = cfg.gauge.start;
     for (const b of this.all()) b.gauge = g0 + Math.random() * (g1 - g0);
+    // 심볼 인카운터: 뒤를 잡으면 선제(아군 게이지 +), 뒤를 잡히면 기습(적 게이지 +)
+    const adv = cfg.advantage || { gauge: 50 };
+    if (opt.advantage === 'ally') for (const b of this.allies) b.gauge = Math.min(cfg.gauge.max, b.gauge + adv.gauge);
+    if (opt.advantage === 'enemy') for (const b of this.enemies) b.gauge = Math.min(cfg.gauge.max, b.gauge + adv.gauge);
+  }
+
+  // 버티기/지는 전투의 턴 세기 — 무리의 countBy: "round"(기본) | "leader" | "enemy"
+  turnCount() {
+    const by = this.troop.countBy || 'round';
+    if (by === 'leader') return this.leaderTurns;
+    if (by === 'enemy') return this.enemyTurns;
+    return this.rounds;
   }
 
   all() { return this.allies.concat(this.enemies); }
@@ -156,32 +171,6 @@ class Battle {
     if (t > 0) for (const b of list) b.gauge += this.rate(b) * t;
     const ready = list.filter(b => b.gauge >= max - 1e-9);
     return this.order(ready, b => b.gauge, b => b.stat('spd'))[0];
-  }
-
-  // 다음 행동 순서 미리보기 (n명). current 가 있으면 맨 앞에 두고 행동 뒤를 가정해 계산
-  preview(n, current) {
-    const max = this.cfg.gauge.max, after = this.cfg.gauge.afterAction;
-    const sim = this.alive().map(b => ({
-      b, g: b.gauge, spd: b.stat('spd'),
-      ch: b.states.filter(s => b.stateDef(s).charge).map(s => ({ c: b.stateDef(s).charge, turns: s.turns, fresh: s.fresh, until: b.stateDef(s).until })),
-    }));
-    const charge = s => s.ch.reduce((a, c) => a * c.c, 1);
-    const acted = s => {
-      s.g = after;
-      s.ch = s.ch.filter(c => { if (c.until) return true; if (c.fresh) { c.fresh = false; return true; } return --c.turns > 0; });
-    };
-    const out = [];
-    if (current) { const s = sim.find(x => x.b === current); if (s) { out.push(current); acted(s); } }
-    let guard = 0;
-    while (out.length < n && sim.length && guard++ < 200) {
-      let t = Infinity;
-      for (const s of sim) t = Math.min(t, s.g >= max ? 0 : Math.ceil((max - s.g) / this.rate(s.b, s.spd, charge(s))));
-      if (t > 0) for (const s of sim) s.g += this.rate(s.b, s.spd, charge(s)) * t;
-      const ready = sim.filter(s => s.g >= max - 1e-9);
-      const s = this.order(ready, x => x.g, x => x.spd)[0];
-      out.push(s.b); acted(s);
-    }
-    return out;
   }
 
   // ═════════ 조건 ═════════
@@ -277,6 +266,9 @@ class Battle {
     b.gauge = this.cfg.gauge.afterAction;
     b.actions++;
     if (b === this.allies[0]) this.leaderTurns++;
+    if (b === this.enemies.find(x => x.alive) || (!b.isAlly && !this.enemies.some(x => x.alive))) this.enemyTurns++;
+    this.roundActed.add(b);
+    if (this.alive().every(x => this.roundActed.has(x))) { this.rounds++; this.roundActed.clear(); }
     // 상태 지속 줄이기 (자기 행동 중에 건 것은 이번엔 줄지 않음)
     const expired = [];
     b.states = b.states.filter(s => {
@@ -566,6 +558,81 @@ class Battle {
     return dmg;
   }
 
+  // ═════════ 동료 자동 행동 (파티 2번부터, battleConfig.allyAuto) ═════════
+  // 1) 체력 35% 이하 아군이 있으면 회복·보호  2) 아직 안 건 강화·약화  3) 쓸 수 있는 가장 센 공격을 체력 낮은 적에게
+  // 주력은 30% 남겨 둠. 흑섬·영역은 집중이 꽉 찼을 때만.
+  // 캐릭터 데이터의 ai: { style: "attack" | "support" | "balanced", prefer: ["스킬ID", …] }
+  allyAction(b) {
+    const A = Object.assign({ healBelow: 0.35, keepMp: 0.30 }, this.cfg.allyAi || {});
+    const ai = b.def.ai || {};
+    const style = ai.style || 'balanced', prefer = ai.prefer || [];
+    const full = b.focus >= this.cfg.focus.max;
+    const ids = ['attack'].concat(b.skillIds()).filter((id, i, a) => a.indexOf(id) === i && DATA.skills[id] && this.usable(b, id).ok).filter(id => {
+      const s = DATA.skills[id];
+      if ((s.type === '흑섬' || s.type === '영역') && !full) return false;
+      const c = s.cost || {};
+      if (c.mp === 'all') return full;
+      if (c.mp && b.mp - c.mp < b.mmp * A.keepMp) return false;
+      return true;
+    });
+    const sk = id => DATA.skills[id];
+    const helpsAlly = s => s.heal || s.cleanse || (s.states || []).some(e => (e.to === 'allies' || e.to === 'self' || (s.target === 'ally' || s.target === 'allies')) && DATA.states[e.id] && !DATA.states[e.id].bad);
+    const bonus = id => (prefer.includes(id) ? 1000 : 0);
+    const friends = this.friends(b);
+    const hurt = friends.filter(x => x.hp / x.mhp <= A.healBelow).sort((x, y) => x.hp / x.mhp - y.hp / y.mhp);
+    // 1) 회복·보호
+    if (hurt.length && style !== 'attack' || hurt.length && style === 'attack' && hurt[0] === b) {
+      const heals = ids.filter(id => helpsAlly(sk(id))).sort((x, y) => bonus(y) - bonus(x));
+      if (heals.length) {
+        const s = sk(heals[0]);
+        const t = s.target === 'self' ? [b] : s.target === 'allies' ? friends : [hurt[0]];
+        if (s.target !== 'self' || hurt.includes(b) || !s.heal) return { kind: 'skill', skill: heals[0], targets: t };
+      }
+    }
+    // 2) 아직 안 건 강화·약화
+    if (style !== 'attack' || prefer.length) {
+      for (const id of ids.slice().sort((x, y) => bonus(y) - bonus(x))) {
+        const s = sk(id);
+        if (s.heal || !(s.states || []).length) continue;
+        if (style === 'attack' && !prefer.includes(id)) continue;
+        const off = OFFENSIVE[s.target || 'enemy'];
+        const tgts = this.targetable(b, s);
+        const need = (s.states || []).some(e => {
+          const to = e.to || 'target';
+          const list = to === 'self' ? [b] : to === 'allies' ? friends : to === 'enemies' ? this.foes(b) : tgts;
+          return list.some(x => !x.has(e.id));
+        });
+        if (!need) continue;
+        if (off && s.formula === undefined && !s.power && (s.states || []).every(e => (e.to || 'target') === 'target')) {
+          const t = tgts.find(x => (s.states || []).some(e => !x.has(e.id)));
+          if (t) return { kind: 'skill', skill: id, targets: [t] };
+          continue;
+        }
+        if (!off) {
+          const t = s.target === 'self' ? [b] : s.target === 'allies' ? friends : [friends.find(x => (s.states || []).some(e => !x.has(e.id))) || b];
+          return { kind: 'skill', skill: id, targets: t };
+        }
+      }
+    }
+    // 3) 가장 센 공격 → 체력 낮은 적
+    const foes = this.foes(b);
+    if (!foes.length) return { kind: 'guard' };
+    let best = null, bestV = -1;
+    for (const id of ids) {
+      const s = sk(id);
+      if (!OFFENSIVE[s.target || 'enemy'] && !(s.formula && !s.heal)) continue;
+      const cand = this.targetable(b, s);
+      if (!cand.length) continue;
+      const t = cand.slice().sort((x, y) => x.hp - y.hp)[0];
+      const isTech = s.type === '술식' || s.type === '영역';
+      let v = 0;
+      try { v = Formula.eval(s.formula || (isTech ? this.cfg.damage.technique : this.cfg.damage.physical), b.view(), t.view()); } catch (e) { v = 1; }
+      v = Math.max(1, v) * (s.hits || 1) * ((s.target === 'enemies') ? cand.length : 1) + bonus(id);
+      if (v > bestV) { bestV = v; best = { kind: 'skill', skill: id, targets: [t] }; }
+    }
+    return best || { kind: 'guard' };
+  }
+
   // ═════════ 적 / 혼란 행동 ═════════
   enemyAction(b) {
     const pats = (b.def.skills || []).filter(p => DATA.skills[p.id] && this.cond(p.if, b, null, p.id) && this.usable(b, p.id).ok);
@@ -599,7 +666,7 @@ class Battle {
     const tr = this.troop;
     if (!this.allies.some(b => b.alive)) return (this.result = 2);
     if (!this.enemies.some(b => b.alive)) return (this.result = 1);
-    if ((tr.mode === 'lose' || tr.mode === 'survive') && tr.turns && this.leaderTurns >= tr.turns) { this.survived = true; return (this.result = 1); }
+    if ((tr.mode === 'lose' || tr.mode === 'survive') && tr.turns && this.turnCount() >= tr.turns) { this.survived = true; return (this.result = 1); }
     if (tr.mode === 'survive' && tr.hpPct && this.enemies.some(b => b.alive && b.hp <= b.mhp * tr.hpPct / 100)) { this.survived = true; return (this.result = 1); }
     return 0;
   }

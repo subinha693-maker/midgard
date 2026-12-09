@@ -1,10 +1,30 @@
 // 전투 화면 (행동게이지). 프론트뷰/사이드뷰는 data/config/battle_config.js 의 view.
 // 계산은 systems/BattleCore.js 의 Battle 이 하고, 이 장면은 그 기록(log)을 보여 주고 명령을 받는다.
-// 화면 배치: 가운데 적 일러스트(사이드뷰면 왼쪽 적 · 오른쪽 아군 도트) · 위 행동 순서 · 아래 왼쪽 명령 창 · 아래 오른쪽 파티 상태
+// 화면 배치: 가운데 적 일러스트(사이드뷰면 왼쪽 적 · 오른쪽 아군 도트) · 아래 왼쪽 명령 창 · 아래 오른쪽 파티 상태
 class BattleScene extends Phaser.Scene {
   constructor() { super('Battle'); }
 
   init(data) { this.data_ = data; }
+
+  // 이 전투에 필요한 그림만 불러온다 (적 일러스트 + 양쪽 스킬 이펙트). 한 번 부른 것은 캐시에 남음
+  preload() {
+    const { troop } = this.data_;
+    const tr = typeof troop === 'string' ? DATA.troops[troop] : { enemies: troop };
+    const enemies = ((tr && tr.enemies) || []).filter(id => DATA.enemies[id]);
+    const skills = new Set(['attack']);
+    for (const id of enemies) for (const p of DATA.enemies[id].skills || []) skills.add(p.id);
+    for (const m of Game.state.party) for (const sid of Party.skills(m) || []) skills.add(sid);
+    const fx = new Set();
+    for (const sid of skills) { const s = DATA.skills[sid]; const a = s && s.anim && DATA.animations[s.anim]; if (a) fx.add(a.file); }
+    for (const a of Object.values(DATA.animations)) if (a.always) fx.add(a.file);
+    const f = DATA.effectFrame || 192;
+    fx.forEach(file => { if (!this.textures.exists('fx_' + file)) this.load.spritesheet('fx_' + file, `assets/effects/${file}.png`, { frameWidth: f, frameHeight: f }); });
+    for (const id of enemies) {
+      const e = DATA.enemies[id];
+      if (e.face && !this.textures.exists('face_' + e.face)) this.load.image('face_' + e.face, `assets/faces/${e.face}.png`);
+      if (e.battler && !this.textures.exists('battler_' + id)) this.load.image('battler_' + id, `assets/enemies/battlers/${e.battler}.png`);
+    }
+  }
 
   create() {
     const { troop, opt } = this.data_;
@@ -16,7 +36,6 @@ class BattleScene extends Phaser.Scene {
     this.placeEnemies();
     this.placeAllies();
     this.makeStatus();
-    this.makeOrderBar();
     this.weatherG = this.add.graphics().setDepth(500);
     this.domainTint = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x000000, 1).setOrigin(0).setDepth(5).setAlpha(0);
     this.cameras.main.flash(300, 255, 255, 255);
@@ -62,6 +81,11 @@ class BattleScene extends Phaser.Scene {
         // 일러스트가 없는 적은 맵 도트를 크게 (마히토 등)
         o.img = this.add.image(x, y, spr.tex, spriteFrame(spr, 'down', 1)).setOrigin(0.5, 1);
         o.img.setScale((b.def.scale || 6) * 32 / spr.frame);
+      } else if (b.def.face && this.textures.exists('face_' + b.def.face)) {
+        // 사람 상대(임시): 초상화를 전투 그림으로
+        o.img = this.add.image(x, y, 'face_' + b.def.face).setOrigin(0.5, 1);
+        const maxH = list.length > 2 ? 240 : 300, maxW = Math.min(340, 640 / list.length);
+        o.img.setScale(Math.min(maxW / o.img.width, maxH / o.img.height) * (b.def.scale || 1));
       } else if (this.textures.exists('battler_' + b.id)) {
         o.img = this.add.image(x, y, 'battler_' + b.id).setOrigin(0.5, 1);
         const maxH = this.side ? (list.length > 2 ? 190 : 250) : (list.length > 2 ? 260 : 320);
@@ -142,47 +166,6 @@ class BattleScene extends Phaser.Scene {
     g.fillStyle(color, 1); g.fillRect(x, y, Math.max(0, Math.min(1, v)) * w, h);
   }
 
-  makeOrderBar() {
-    this.orderWin = new Win(this, 8, 8, SCREEN_W - 16, 58, { depth: 200, alpha: 0.85 });
-    makeText(this, 20, 26, '순서', { size: 14, color: '#bfa8c8' }).setDepth(201);
-    this.orderSlots = [];
-  }
-
-  refreshOrder(current) {
-    this.orderSlots.forEach(o => o.destroy());
-    this.orderSlots = [];
-    const list = this.battle.preview(this.cfg.previewTurns, current);
-    list.forEach((b, i) => {
-      const x = 66 + i * 122, y = 14;
-      const c = this.add.container(x, y).setDepth(202);
-      const g = this.add.graphics();
-      const col = b.isAlly ? 0x6ab0ff : 0xff6a8a;
-      const now = i === 0 && current;
-      g.fillStyle(now ? 0x4a2a50 : 0x1b1020, 1); g.fillRoundedRect(0, 0, 114, 46, 5);
-      g.lineStyle(now ? 3 : 2, col, 1); g.strokeRoundedRect(1, 1, 112, 44, 5);
-      c.add(g);
-      const o = this.obj(b);
-      if (b.isAlly && o.info) {
-        const im = this.add.image(20, 4, o.info.tex, spriteFrame(o.info, 'down', 1)).setOrigin(0.5, 0);
-        im.setScale(36 / o.info.frame).setCrop(0, 0, o.info.frame, o.info.frame * 0.95);
-        c.add(im);
-      } else if (!b.isAlly && b.def.sprite && spriteInfo(b.def.sprite)) {
-        const si = spriteInfo(b.def.sprite);
-        const im = this.add.image(20, 4, si.tex, spriteFrame(si, 'down', 1)).setOrigin(0.5, 0);
-        im.setScale(36 / si.frame).setCrop(0, 0, si.frame, si.frame * 0.95);
-        c.add(im);
-      } else if (this.textures.exists('battler_' + b.id)) {
-        const im = this.add.image(20, 23, 'battler_' + b.id);
-        im.setScale(36 / Math.max(im.width, im.height));
-        if (b.def.tint) im.setTint(hexColor(b.def.tint));
-        c.add(im);
-      }
-      const nm = b.isAlly ? b.name.split(' ').pop() : b.name;
-      c.add(makeText(this, 40, 13, nm.length > 6 ? nm.slice(0, 6) : nm, { size: 13, color: b.isAlly ? '#cfe6ff' : '#ffd0da' }));
-      this.orderSlots.push(c);
-    });
-  }
-
   refreshAll(hpView) {
     const g = this.statusG;
     g.clear();
@@ -218,7 +201,6 @@ class BattleScene extends Phaser.Scene {
     while (true) {
       const actor = B.advance();
       if (!actor) break;
-      this.refreshOrder(actor);
       this.refreshAll();
       this.markActive(actor);
       const st = B.beginTurn(actor);
@@ -227,10 +209,14 @@ class BattleScene extends Phaser.Scene {
       if (!st.skip && actor.alive) {
         let action = null;
         if (st.confused) action = B.confusedAction(actor);
-        else if (actor.isAlly) { await this.showTip(); action = await this.chooseCommand(actor); }
+        else if (actor.isAlly && this.commanded(actor)) { await this.showTip(); action = await this.chooseCommand(actor); }
+        else if (actor.isAlly) action = B.allyAction(actor);
         else action = B.enemyAction(actor);
+        // 동료 자동 행동은 연출을 빠르게
+        this.fast = actor.isAlly && !this.commanded(actor);
         B.execute(actor, action);
         await this.play(B.takeLog());
+        this.fast = false;
       }
       B.endTurn(actor);
       await this.play(B.takeLog());
@@ -257,7 +243,18 @@ class BattleScene extends Phaser.Scene {
     UI.msg.hide();
   }
 
+  // 명령을 직접 고르는 아군인지 (battleConfig.allyAuto 가 켜져 있으면 파티 1번만)
+  commanded(b) { return this.cfg.allyAuto === false || b.index === 0; }
+
+  // 지금 행동하는 쪽만 표시 (아군: 상태창 ▶ / 적: 머리 위 ▼)
   markActive(b) {
+    if (this.activeMark) { this.activeMark.destroy(); this.activeMark = null; }
+    if (b && !b.isAlly) {
+      const o = this.obj(b), c = this.center(b);
+      const top = c.y - (o.img.displayHeight || 60) / 2 - 12;
+      this.activeMark = makeText(this, c.x, top, '▼', { size: 20, color: '#ff8aa8', origin: [0.5, 1] }).setDepth(560);
+      this.tweens.add({ targets: this.activeMark, y: top - 6, duration: 260, yoyo: true, repeat: -1 });
+    }
     for (const a of this.battle.allies) {
       const o = this.obj(a), r = this.statusRows[a.index];
       const on = a === b;
@@ -489,10 +486,10 @@ class BattleScene extends Phaser.Scene {
       let left = points.length;
       if (!left) { resolve(); return; }
       for (const p of points) {
-        const sp = this.add.sprite(p.x, p.y, 'fx_' + a.file).setScale(a.scale || 1).setBlendMode(blend).setDepth(650);
+        const sp = this.add.sprite(p.x, p.y, 'fx_' + a.file).setScale((a.scale || 1) * 192 / (DATA.effectFrame || 192)).setBlendMode(blend).setDepth(650);
         let under = null;
         if (a.stack) {
-          under = this.add.sprite(p.x, p.y + a.stack.dy, 'fx_' + a.file).setScale(a.scale || 1).setBlendMode(blend).setDepth(649);
+          under = this.add.sprite(p.x, p.y + a.stack.dy, 'fx_' + a.file).setScale((a.scale || 1) * 192 / (DATA.effectFrame || 192)).setBlendMode(blend).setDepth(649);
           const k2 = key + '_u';
           if (!this.anims.exists(k2)) this.anims.create({ key: k2, frames: this.anims.generateFrameNumbers('fx_' + a.file, { start: a.frames[0] + a.stack.offset, end: a.frames[1] + a.stack.offset }), frameRate: a.fps || 20, repeat: (a.loop || 1) - 1 });
           under.play(k2);
@@ -520,10 +517,13 @@ class BattleScene extends Phaser.Scene {
   update() {
     const g = this.weatherG;
     if (!g) return;
+    // 비가 올 때만 다시 그림 (그 밖엔 한 번 지우고 끝)
+    if (this.weatherId !== 'rain') { if (this.rainDrawn) { g.clear(); this.rainDrawn = false; } return; }
+    this.rainDrawn = true;
     g.clear();
-    if (this.weatherId === 'rain') {
+    {
       g.lineStyle(1, 0xaad0ff, 0.5);
-      for (let i = 0; i < 70; i++) {
+      for (let i = 0, n = DATA.config.mobile ? 35 : 70; i < n; i++) {
         const x = Math.random() * SCREEN_W, y = 60 + Math.random() * 370;
         g.lineBetween(x, y, x - 4, y + 14);
       }
@@ -543,7 +543,10 @@ class BattleScene extends Phaser.Scene {
     }
   }
 
-  wait(frames) { return new Promise(r => this.time.delayedCall(frames * 1000 / 60, r)); }
+  wait(frames) {
+    if (this.fast) frames *= (this.cfg.allyPace ?? 0.5);   // 동료 자동 행동 연출 배율
+    return new Promise(r => this.time.delayedCall(frames * 1000 / 60, r));
+  }
 
   // ═════════ 끝 · 결과 화면 ═════════
   async end(result) {

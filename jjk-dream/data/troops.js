@@ -5,7 +5,9 @@
    · mode    : "normal"(보통) | "lose"(지는 전투) | "survive"(버티기 보스)
        lose    : turns 번 버티면 끝(승리 처리). 전멸해도 게임오버 없이 전투결과 2 로 이어감
        survive : turns 번 버티거나, 적 하나의 체력이 hpPct% 이하가 되면 끝(승리 처리)
-       turns 는 파티 1번(고른 OC)의 행동 횟수로 센다
+   · countBy : 버티기/지는 전투의 turns 를 무엇으로 셀지
+       "round"(기본) = 살아 있는 모두가 한 번씩 행동하면 1  /  "leader" = 파티 1번 행동 수  /  "enemy" = 적 대장(첫 적) 행동 수
+       (요루의 가속처럼 주인공만 빨리 움직여도 전투가 일찍 끝나지 않게 기본은 round)
    · canEscape : false 면 도주 불가
    · bg      : 전투 배경 색 두 개 [위, 아래] (없으면 기본)
    ───────────────────────────────────────── */
@@ -31,7 +33,7 @@ DATA.troops = {
     tips: [
       { say: "고죠", text: "【체술】 기본 공격이야. 주력 소모 없음. 일단 한 대 때려 봐." },
       { say: "고죠", text: "【술식】 주력을 써서 너만의 기술을. 강하지만 주력이 줄어드니까 아껴 쓰고." },
-      { say: "고죠", text: "【방어】 다음 차례까지 받는 피해가 절반, 주력도 조금 돌아와. 위쪽 순서 막대로 적 차례를 보고 판단해." },
+      { say: "고죠", text: "【방어】 다음 차례까지 받는 피해가 절반, 주력도 조금 돌아와. 적 머리 위 게이지가 꽉 차면 그 녀석 차례야. 보고 판단해." },
       { say: "고죠", text: "때리고 맞으면 '집중'이 쌓여. 가득 차면 흑섬이나 영역전개… 그건 나중에~" },
     ] },
   g3_haikyo:   { name: "폐건물의 주령들", enemies: ["serpent", "bat_demon"], mode: "normal" },
@@ -45,6 +47,26 @@ DATA.troops = {
   sub_school_g3: { name: "폐교의 3급 주령", enemies: ["serpent", "cockatrice"], mode: "normal", canEscape: false },
   sub_tunnel:    { name: "터널의 저주", enemies: ["tunnel_curse", "bat_demon"], mode: "normal", canEscape: false },
   sub_toilet:    { name: "화장실 괴담", enemies: ["toilet_ghost"], mode: "normal", canEscape: false },
+
+  // ── 2장 ──
+  exam_g2:      { name: "병동의 주령들", enemies: ["hospital_ghost", "hospital_eye"], mode: "normal" },
+  exam_g2b:     { name: "눈알 주령 둘", enemies: ["hospital_eye", "hospital_eye"], mode: "normal" },
+  exam_boss:    { name: "폐병원의 주령", enemies: ["exam_boss"], mode: "normal", canEscape: false, bg: ["#0e1a18", "#2a3a34"] },
+  kyoto_curse:  { name: "숲에 풀린 주령", enemies: ["forest_curse", "forest_curse"], mode: "normal" },
+  kyoto_curse2: { name: "숲의 주령들", enemies: ["forest_serpent", "forest_curse"], mode: "normal" },
+  kyoto_maimiwa: { name: "교토 고전 2학년", enemies: ["mai", "miwa"], mode: "normal", canEscape: false, bg: ["#14201a", "#2a4030"] },
+  // 하나미: 5라운드 버티거나 체력을 50%까지 깎으면 고죠가 온다
+  hanami_boss:  { name: "특급 주령 하나미", enemies: ["hanami"], mode: "survive", turns: 5, hpPct: 50, countBy: "round",
+                  canEscape: false, bg: ["#0e1a0e", "#2a4a2a"] },
+  yaso_rot:     { name: "부식된 주령", enemies: ["rot_curse", "river_curse"], mode: "normal" },
+  yaso_rot2:    { name: "강가의 주령들", enemies: ["river_curse", "river_curse"], mode: "normal" },
+  eso_kechizu:  { name: "에소 · 케치즈", enemies: ["eso", "kechizu"], mode: "normal", canEscape: false, bg: ["#0a0a18", "#24203a"] },
+  sub_alley:    { name: "골목의 주저사", enemies: ["alley_user"], mode: "normal", canEscape: false, bg: ["#101018", "#2a2a3a"] },
+  sub_fog:      { name: "안개 속의 주령", enemies: ["fog_curse"], mode: "normal", canEscape: false, bg: ["#c0c0d0", "#6a6a80"] },
+  sub_house:    { name: "빈집의 주령", enemies: ["house_curse"], mode: "normal", canEscape: false },
+  sub_park_day: { name: "공원의 주령", enemies: ["cerberus"], mode: "normal", canEscape: false },
+  sub_station:  { name: "지하도의 주령", enemies: ["station_curse", "bat_demon"], mode: "normal", canEscape: false },
+  sub_rooftop:  { name: "옥상의 주령", enemies: ["cockatrice", "hospital_eye"], mode: "normal", canEscape: false },
 
   // ── 임무용 (data/missions.js · 임무 맵의 encounter) ──
   park_g4:   { name: "공원의 잔챙이", enemies: ["wasp", "bat_demon"], mode: "normal" },

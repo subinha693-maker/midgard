@@ -33,7 +33,7 @@ const ScriptPlayer = {
   // 프롤로그처럼 맵 밖에서 재생 중일 때 맵 화면을 연다
   async startField(mapId, to, dir) {
     // 아직 OC를 고르기 전(오프닝)이면 임시 상태로: 주인공은 검은 실루엣, 파티 없음
-    if (!Game.state) Game.state = { version: 1, oc: null, pre: true, sprite: 'silhouette', mapId, x: to[0], y: to[1], dir: dir || 'down',
+    if (!Game.state) Game.state = { version: 2, oc: null, pre: true, sprite: 'silhouette', mapId, x: to[0], y: to[1], dir: dir || 'down',
                                     party: [], inventory: {}, yen: 0, playtime: 0 };
     Object.assign(Game.state, { mapId, x: to[0], y: to[1], dir: dir || 'down' });
     UI.msg.hide();
