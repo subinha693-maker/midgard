@@ -10,6 +10,7 @@ DATA.guests = {
     level: 12,
     stats: { hp: 1400, mp: 120, atk: 140, mat: 40, def: 90, mdf: 60, spd: 120, luk: 60 },
     skills: ["attack", "divergent_fist", "kokusen", "guest_endure"],
+    ai: { style: "attack", prefer: ["divergent_fist"] },
     desc: "괴력의 1학년. 가끔 날짜를 헷갈린다.",
   },
   kugisaki: {

@@ -608,23 +608,25 @@ class Battle {
     });
     const sk = id => DATA.skills[id];
     const helpsAlly = s => s.heal || s.cleanse || (s.states || []).some(e => (e.to === 'allies' || e.to === 'self' || (s.target === 'ally' || s.target === 'allies')) && DATA.states[e.id] && !DATA.states[e.id].bad);
+    // 한 차례만 가는 방어(방어·버티기·두꺼비 등 until: nextTurn)는 다친 아군이 있을 때만 — 매번 다시 걸 수 있어 공격을 안 하게 됨
+    const shortGuard = s => !s.heal && !s.cleanse && (s.states || []).length > 0 && (s.states || []).every(e => DATA.states[e.id] && DATA.states[e.id].until === 'nextTurn' && !DATA.states[e.id].bad);
     const bonus = id => (prefer.includes(id) ? 1000 : 0);
     const friends = this.friends(b);
     const hurt = friends.filter(x => x.hp / x.mhp <= A.healBelow).sort((x, y) => x.hp / x.mhp - y.hp / y.mhp);
     // 1) 회복·보호
     if (hurt.length && style !== 'attack' || hurt.length && style === 'attack' && hurt[0] === b) {
-      const heals = ids.filter(id => helpsAlly(sk(id))).sort((x, y) => bonus(y) - bonus(x));
-      if (heals.length) {
-        const s = sk(heals[0]);
+      for (const id of ids.filter(id => helpsAlly(sk(id))).sort((x, y) => bonus(y) - bonus(x))) {
+        const s = sk(id);
         const t = s.target === 'self' ? [b] : s.target === 'allies' ? friends : [hurt[0]];
-        if (s.target !== 'self' || hurt.includes(b) || !s.heal) return { kind: 'skill', skill: heals[0], targets: t };
+        if (shortGuard(s) && t.every(x => (s.states || []).every(e => x.has(e.id)))) continue;   // 이미 같은 보호가 걸려 있음
+        if (s.target !== 'self' || hurt.includes(b) || !s.heal) return { kind: 'skill', skill: id, targets: t };
       }
     }
     // 2) 아직 안 건 강화·약화
     if (style !== 'attack' || prefer.length) {
       for (const id of ids.slice().sort((x, y) => bonus(y) - bonus(x))) {
         const s = sk(id);
-        if (s.heal || !(s.states || []).length) continue;
+        if (s.heal || !(s.states || []).length || shortGuard(s)) continue;
         if (style === 'attack' && !prefer.includes(id)) continue;
         const off = OFFENSIVE[s.target || 'enemy'];
         const tgts = this.targetable(b, s);
@@ -648,7 +650,7 @@ class Battle {
     // 3) 가장 센 공격 → 체력 낮은 적
     const foes = this.foes(b);
     if (!foes.length) return { kind: 'guard' };
-    let best = null, bestV = -1;
+    const opts = [];   // [값, 행동]
     for (const id of ids) {
       const s = sk(id);
       if (!OFFENSIVE[s.target || 'enemy'] && !(s.formula && !s.heal)) continue;
@@ -659,9 +661,12 @@ class Battle {
       let v = 0;
       try { v = Formula.eval(s.formula || (isTech ? this.cfg.damage.technique : this.cfg.damage.physical), b.view(), t.view()); } catch (e) { v = 1; }
       v = Math.max(1, v) * (s.hits || 1) * ((s.target === 'enemies') ? cand.length : 1) + bonus(id);
-      if (v > bestV) { bestV = v; best = { kind: 'skill', skill: id, targets: [t] }; }
+      opts.push([v, { kind: 'skill', skill: id, targets: [t] }]);
     }
-    return best || { kind: 'guard' };
+    if (!opts.length) return { kind: 'guard' };
+    // 가장 센 것과 비슷한(allyAi.mix, 기본 85% 이상) 공격 중에서 골고루 — 같은 기술만 반복하지 않게
+    const top = Math.max(...opts.map(o => o[0])), near = opts.filter(o => o[0] >= top * (A.mix ?? 0.85));
+    return near[Math.floor(Math.random() * near.length)][1];
   }
 
   // ═════════ 적 / 혼란 행동 ═════════

@@ -25,7 +25,7 @@ DATA.battleConfig = {
   // true  = 파티 1번(주인공)만 명령, 나머지는 알아서 움직임 / false = 모두 직접 명령
   allyAuto: true,
   allyPace: 0.5,            // 동료 행동 연출 속도 배율 (pace × 이 값. 작을수록 빠름)
-  allyAi: { healBelow: 0.35, keepMp: 0.30 },   // 체력 35% 이하면 회복 우선 · 주력 30%는 남김
+  allyAi: { healBelow: 0.35, keepMp: 0.30, mix: 0.85 },   // 체력 35% 이하면 회복·보호 우선 · 주력 30%는 남김 · 가장 센 공격의 85% 이상인 기술은 골고루 섞어 씀
   // 버티기/지는 전투의 턴 세기는 data/troops.js 의 countBy: "round"(기본, 모두 한 번씩) | "leader"(주인공 행동) | "enemy"(적 대장 행동)
 
   // ── 집중 (0~100) ──

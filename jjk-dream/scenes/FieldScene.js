@@ -1,4 +1,21 @@
 // 탑다운 맵: 타일 그리기, 충돌, 포털, NPC·조사 지점, 카메라
+
+// 달리기 키(Shift)를 브라우저에서 직접 지켜봄.
+// Phaser 의 키 상태는 전투·장면 전환 때 지워져서, 컷신 뒤 Shift 를 계속 누르고 있어도 걷기로 돌아가던 문제를 막는다.
+// 실제 키 입력은 shiftKey 값으로 바로잡고, 손가락 패드의 달리기 버튼(가짜 Shift 입력)은 켜고 끄는 대로 따른다.
+const RunKey = {
+  held: false,
+  init() {
+    if (this.ready) return;
+    this.ready = true;
+    const on = e => { if (e.key === 'Shift') this.held = e.type === 'keydown'; else if (e.isTrusted) this.held = e.shiftKey; };
+    window.addEventListener('keydown', on, true);
+    window.addEventListener('keyup', on, true);
+    window.addEventListener('blur', () => { this.held = false; });
+  },
+};
+RunKey.init();
+
 class FieldScene extends Phaser.Scene {
   constructor() { super('Field'); }
 
@@ -488,7 +505,7 @@ class FieldScene extends Phaser.Scene {
       return;
     }
     const stealth = FieldSymbols.stealthOn() && FieldSymbols.canStealth();
-    const frames = stealth ? (DATA.config.stealth.frames || 16) : this.cursors.SHIFT.isDown ? DATA.config.dashFrames : DATA.config.moveFrames;
+    const frames = stealth ? (DATA.config.stealth.frames || 16) : (this.cursors.SHIFT.isDown || RunKey.held) ? DATA.config.dashFrames : DATA.config.moveFrames;
     await p.moveStep(dir, frames);
     Object.assign(Game.state, { x: p.x, y: p.y, dir: p.dir });
     this.afterStep();
