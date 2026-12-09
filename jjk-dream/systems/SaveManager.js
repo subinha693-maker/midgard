@@ -1,14 +1,15 @@
-// 저장/불러오기 (localStorage, 슬롯 3개)
+// 저장/불러오기 (슬롯 3개) — 실제 보관은 systems/Store.js (브라우저 + 계정 저장)
 const Save = {
   key(i) { return 'yumeno_dream_save_' + i; },
   LAST: 'yumeno_dream_last_slot',
 
   read(i) {
-    try { return JSON.parse(localStorage.getItem(this.key(i))); } catch (e) { return null; }
+    try { return JSON.parse(Store.get(this.key(i))); } catch (e) { return null; }
   },
   exists(i) { return !!this.read(i); },
   any() { for (let i = 1; i <= DATA.config.saveSlots; i++) if (this.exists(i)) return true; return false; },
-  lastSlot() { try { return Number(localStorage.getItem(this.LAST)) || 0; } catch (e) { return 0; } },
+  lastSlot() { return Number(Store.get(this.LAST)) || 0; },
+  keys() { const ks = [this.LAST, Flags.PERSIST_KEY]; for (let i = 1; i <= DATA.config.saveSlots; i++) ks.push(this.key(i)); return ks; },
 
   save(i) {
     const st = Game.state;
@@ -23,12 +24,12 @@ const Save = {
         savedAt: Date.now(),
         loop: Flags.get('회차'),
       },
-      state: JSON.parse(JSON.stringify(st)),
-      flags: Flags.snapshot(),
-    };
+      };
     try {
-      localStorage.setItem(this.key(i), JSON.stringify(data));
-      localStorage.setItem(this.LAST, String(i));
+      data.state = JSON.parse(JSON.stringify(st));
+      data.flags = Flags.snapshot();
+      Store.set(this.key(i), JSON.stringify(data));
+      Store.set(this.LAST, String(i));
       return true;
     } catch (e) {
       Loader.warn('저장 실패: ' + e.message);
@@ -60,7 +61,7 @@ const Save = {
     if (!d) return false;
     Game.state = d.state;
     Flags.restore(d.flags);
-    try { localStorage.setItem(this.LAST, String(i)); } catch (e) {}
+    Store.set(this.LAST, String(i));
     return true;
   },
 

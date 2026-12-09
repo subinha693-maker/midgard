@@ -31,6 +31,9 @@ class TitleScene extends Phaser.Scene {
     ];
     if (Debug.enabled()) items.push({ label: T.debug, color: '#9fd8ff' });
     const w = UI.openList({ x: 816 / 2 - 130, y: 330, w: 260, items, cancel: false });
+    // 계정 저장이 늦게 도착하면 '이어하기'를 다시 켬
+    const off = Store.onSync(() => { if (w.scene) { items[1].enabled = Save.any(); w.setItems(items); } });
+    this.events.once('shutdown', off);
     while (true) {
       const i = await w.choose();
       if (i === 0) { w.close(); this.scene.start('Prologue'); return; }

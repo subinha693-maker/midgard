@@ -1,7 +1,7 @@
 // 플래그(스위치)와 변수를 한곳에서 관리한다.
 //  · 보통 값  : 세이브 파일에 함께 저장, 새 게임이면 초기화
 //  · 영구 값  : data/flags.js 에서 persist: true 이거나 "조각_" 으로 시작하는 이름
-//               → localStorage 에 따로 저장, 새 게임에도 남음
+//               → 저장소(Store)에 따로 저장, 새 게임에도 남음
 const Flags = {
   values: {},
   persist: {},
@@ -53,11 +53,11 @@ const Flags = {
   restore(obj) { this.ver++; this.values = obj ? JSON.parse(JSON.stringify(obj)) : {}; },
 
   loadPersist() {
-    try { this.persist = JSON.parse(localStorage.getItem(this.PERSIST_KEY)) || {}; }
+    try { this.persist = JSON.parse(Store.get(this.PERSIST_KEY)) || {}; delete this.persist._t; }
     catch (e) { this.persist = {}; }
   },
   savePersist() {
-    try { localStorage.setItem(this.PERSIST_KEY, JSON.stringify(this.persist)); }
+    try { Store.set(this.PERSIST_KEY, JSON.stringify(Object.assign({ _t: Date.now() }, this.persist))); }
     catch (e) { console.warn('영구 데이터 저장 실패', e); }
   },
 

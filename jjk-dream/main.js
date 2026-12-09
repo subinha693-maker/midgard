@@ -4,6 +4,9 @@ function startGame() {
   if (!window.Phaser) { Loader.report('<b>Phaser</b> 를 불러오지 못했습니다. 인터넷 연결 또는 lib/phaser.min.js 를 확인하세요.'); return; }
   if (!DATA.config) { Loader.report('<b>data/config/game_config.js</b> 를 읽지 못해 시작할 수 없습니다.'); return; }
   Flags.loadPersist();
+  // 계정 저장(아티팩트에서 열었을 때)을 읽어 오면 기록을 다시 읽음 — 게임 중이면 건드리지 않음
+  Store.onSync(() => { if (!Game.state) Flags.loadPersist(); });
+  Store.init(Save.keys());
   // 핸드폰·태블릿: 화면 효과를 조금 줄여 가볍게 (별 수, 시야 검사 간격)
   DATA.config.mobile = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 
