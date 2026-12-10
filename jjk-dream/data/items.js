@@ -12,6 +12,7 @@ DATA.items = {
   energy_drink: { name: "에너지 드링크", price: 120, use: "both",   focus: 20, mp: 30, icon: 178, desc: "집중 +20, 주력을 30 회복한다." },
   talisman:     { name: "부적",         price: 200, use: "battle", cure: ["fear", "ce_chaos"], icon: 186, desc: "공포와 주력 혼란을 푼다. (전투용)" },
   smoke_bomb:   { name: "연막탄",       price: 150, use: "battle", escape: true, icon: 190, desc: "확실히 도주한다. (전투용)" },
+  tsumiki_bento: { name: "누나의 도시락", price: 0, use: "both", hp: "50%", mp: 60, icon: 176, desc: "계란말이가 달다. 체력 50%·주력 60 회복." },
 
   // ── 중요 아이템 ──
   student_id:   { name: "고전 학생증", kind: "key", icon: 229, desc: "도쿄 고전 학생증. 사진이 조금 흐릿하다." },

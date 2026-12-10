@@ -45,7 +45,17 @@ DATA.states = {
   overtime:   { name: "시간 외 노동", icon: "외", color: "#ffd27a", turns: 3, stats: { atk: 1.3 } },
   endure:     { name: "버티기", icon: "버", color: "#9fd8ff", until: "nextTurn", damageRate: 0.6 },
 
+  // ── 4장 ──
+  tatto:          { name: "탈토", icon: "토", color: "#ffffff", turns: 3, evade: 0.35 },
+  usurped:        { name: "당신 대신", icon: "대", color: "#8a7aa0", bad: true, turns: 1, skip: true },
+  //  rescue: 동료가 구해 줘야 하는 상태 (OC 동료가 '흔들어 깨우기'·'감싸기'로 가장 먼저 풀어 줌)
+  sleep:          { name: "잠듦", icon: "잠", color: "#9a90c8", bad: true, turns: 3, skip: true, rescue: true },
+  sinking:        { name: "가라앉음", icon: "침", color: "#4a4a6a", bad: true, turns: 4, dotPct: 6, stats: { atk: 0.6, mat: 0.6 }, rescue: true },
+  clock_weak:     { name: "드러난 약점", icon: "약", color: "#ffd27a", turns: 999, damageRate: 1.4 },
+  itadori_voice:  { name: "목소리", icon: "목", color: "#ff9a6a", turns: 99, stats: { atk: 1.3, mat: 1.4 } },
+
   // ── 영역전개 (스킬 쪽 domain 값으로 걸림) ──
   domain_muon:  { name: "무음묵화", icon: "영", color: "#ffffff", turns: 3, untargetable: true },
   domain_shiku: { name: "시공단절", icon: "영", color: "#ffffff", turns: 3 },
+  domain_kangou: { name: "감합암예정체", icon: "영", color: "#ffffff", turns: 3, stats: { atk: 1.4, mat: 1.6 }, hit: 1 },
 };

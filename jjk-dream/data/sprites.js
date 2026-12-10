@@ -19,6 +19,15 @@ DATA.sprites = {
 
   // ── OC를 고르기 전 주인공: 얼굴 없는 검은 실루엣 (from 의 도트를 까맣게 칠해 만듦) ──
   silhouette: { from: "kugisaki", color: "#07060c", note: "인트로에서 모습을 고르기 전" },
+  // 4장
+  megumi_shadow: { from: "megumi", color: "#0c0a16", note: "그림자로 된 메구미 (빈 배역·내면 주령)" },
+  // 4장 입장 연출: OC 선택 화면에서 초상화가 꺼진 뒤 남는 그림자 (이름 = OC그림 + "_shadow")
+  satsuki_shadow: { from: "satsuki", color: "#2a2140" },
+  yoru_shadow:    { from: "yoru",    color: "#2a2140" },
+  saki_shadow:    { from: "saki",    color: "#2a2140" },
+  hiro_shadow:    { from: "hiro",    color: "#2a2140" },
+  kage_shadow:   { from: "satsuki", color: "#14101c", note: "카게 가문의 그림자 (임시: 사츠키 실루엣)" },
+  tsumiki:       { file: "shoko", note: "츠미키 (임시: 쇼코 그림). 츠미키 도트를 assets/characters/tsumiki.png 로 넣고 file: \"tsumiki\" 로 바꾸기" },
 
   // ── 꿈의 주인 / 꿈꾸는 사람 ──
   kanya:     { file: "kanya",     note: "보라 긴 머리 + 붉은 머리띠, 걷기 모션 포함 (사용자 지정)" },

@@ -17,6 +17,7 @@
    · reward : { exp, yen, items: { 아이템ID: 개수 } }
    · clearSet : 완료하면 바꿀 플래그 { 이름: 값 }
    · returnTo : 돌아올 곳 { map, pos, dir } (없으면 data/config 의 missionReturn)
+   · retreatTo: 포기(교문·후퇴)했을 때 돌아올 곳. 없으면 returnTo
    · takesDay : false 면 끝나도(포기해도) 날짜가 넘어가지 않음 (data/config 의 missionTakesDay 보다 우선)
    · chapter  : 몇 장 임무인지. 3장(시부야의 하룻밤)부터는 chapter 가 3 이상인 서브만 게시판에 붙음
    · silentClear : true 면 완료할 때 보상 결과 창을 띄우지 않음 (보상은 들어옴)
@@ -252,5 +253,63 @@ DATA.missions = {
     briefing: "ch3_m3_briefing", intro: "ch3_m3_intro", after: "ch3_end",
     returnTo: { map: "shibuya_camp", pos: [6, 7], dir: "down" }, takesDay: false, silentClear: true,
     reward: { exp: 0, yen: 0 },
+  },
+
+  // ═══════════ 4장 (진 루트: 후시구로 메구미) ═══════════
+  // 메인은 장면에서 { mission: "start" } 로 바로 이어진다. 게시판은 후퇴·패배 뒤 다시 받을 때만 쓴다.
+  ch4_m1: {
+    kind: "main", order: 10, chapter: 4, name: "평온한 일상", grade: "—",
+    place: "도쿄 고전", client: "—",
+    if: "장 >= 4 && 평온_일수 >= 5",
+    lockedHint: "…오늘은 그냥, 쉬어도 되지 않을까.",
+    desc: "운동장 구석에서 칼날이 번쩍였다.\n누군가 이쪽을 보고 있다.",
+    map: "ch4_grounds", pos: [13, 12], dir: "right", veil: false,
+    intro: "ch4_m1_intro", after: "ch4_m1_after",
+    returnTo: { map: "ch4_rooftop", pos: [6, 2], dir: "up" }, takesDay: false, silentClear: true,
+    retreatTo: { map: "ch4_dorm", pos: [4, 4], dir: "down" },   // 교문에서 그만두면 기숙사로 (returnTo 는 다음 장면 자리)
+    clearSet: { 칸야_정체공개: true },
+    reward: { exp: 0, yen: 0 },
+  },
+  ch4_m2: {
+    kind: "main", order: 11, chapter: 4, name: "같은 날의 반복", grade: "—",
+    place: "도쿄 고전 · 6월 18일", client: "—",
+    if: "장 >= 4",
+    desc: "불러오는 중이에요~",
+    map: "ch4_dorm", pos: [2, 3], dir: "down", veil: false,
+    intro: "ch4_m2_intro", after: "ch4_m2_after",
+    returnTo: { map: "ch4_dorm", pos: [2, 3], dir: "down" }, takesDay: false, silentClear: true,
+    retreatTo: { map: "ch4_dorm", pos: [4, 4], dir: "down" },   // 교문에서 그만두면 기숙사로 (returnTo 는 다음 장면 자리)
+    reward: { exp: 0, yen: 0 },
+  },
+  ch4_m3: {
+    kind: "main", order: 12, chapter: 4, name: "그림자 속 시부야", grade: "—",
+    place: "시부야", client: "—",
+    if: "장 >= 4",
+    desc: "시부야에서 기다릴게요.\n거긴 당신이 제일 싫어하는 무대잖아요.",
+    map: "ch4_shadow_street", pos: [1, 7], dir: "right", veil: false,
+    intro: "ch4_m3_intro", after: "ch4_ending",
+    returnTo: { map: "stage_theater", pos: [7, 3], dir: "down" }, takesDay: false, silentClear: true,
+    retreatTo: { map: "ch4_dorm", pos: [4, 4], dir: "down" },   // 교문에서 그만두면 기숙사로 (returnTo 는 다음 장면 자리)
+    clearSet: { "4장_클리어": true },
+    reward: { exp: 0, yen: 0 },
+  },
+  // 평온한 날들의 서브 (주령도 졸린 듯 약하다). 장막 없이 운동장 구석에서 바로 싸움
+  ch4_s1: {
+    kind: "sub", chapter: 4, name: "졸린 주령", grade: "4급",
+    place: "고전 · 운동장 뒤", client: "고죠 사토루",
+    if: "평온_일수 >= 1 && !임무중",
+    desc: "운동장 뒤에서 하품하는 주령이 나왔대~ 심심하면 가 봐. (고죠)",
+    map: "ch4_grounds", pos: [23, 12], dir: "left", veil: false, intro: "ch4_s1_intro",
+    returnTo: { map: "ch4_grounds", pos: [23, 12], dir: "left" }, takesDay: false,
+    reward: { exp: 400, yen: 1500 },
+  },
+  ch4_s2: {
+    kind: "sub", chapter: 4, name: "한낮의 박쥐", grade: "4급",
+    place: "고전 · 교문 앞", client: "츠미키",
+    if: "평온_일수 >= 3 && !임무중",
+    desc: "교문 앞 벚나무에 박쥐 같은 게 매달려 있어. 메구미, 시간 나면 봐 줄래? (츠미키)",
+    map: "ch4_grounds", pos: [12, 15], dir: "down", veil: false, intro: "ch4_s2_intro",
+    returnTo: { map: "ch4_grounds", pos: [12, 15], dir: "down" }, takesDay: false,
+    reward: { exp: 600, yen: 2000, items: { tsumiki_bento: 1 } },
   },
 };

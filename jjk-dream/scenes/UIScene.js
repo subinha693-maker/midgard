@@ -152,6 +152,28 @@ const UI = {
     return new Promise(r => this.scene.tweens.add({ targets: c, alpha: 0, duration: ms, onComplete: () => { c.destroy(); r(); } }));
   },
 
+  // ── 크레딧: 검은 화면에 한 줄씩 떠올랐다 사라짐 (확인 키로 빨리 넘김) ──
+  //  줄이 "" 이면 잠깐 쉼. hold = 한 줄이 머무는 프레임
+  async credits(lines, opt = {}) {
+    const s = this.scene;
+    if (!this.curtain || !this.curtain.active)
+      this.curtain = s.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x000000, 1).setOrigin(0).setDepth(190);
+    let skip = false;
+    const node = { handleKey: k => { if (k === 'ok' || k === 'cancel') skip = true; } };
+    this.push(node);
+    for (const line of lines) {
+      if (!line) { await this.wait(skip ? 4 : 30); continue; }
+      const t = makeText(s, SCREEN_W / 2, SCREEN_H / 2, line, { align: 'center', wrap: SCREEN_W - 120, size: opt.size || 22,
+        lineSpacing: 12, stroke: 0, color: '#e8dcef', origin: [0.5, 0.5] }).setDepth(251).setAlpha(0);
+      skip = false;
+      await new Promise(r => s.tweens.add({ targets: t, alpha: 1, duration: 600, onComplete: r }));
+      for (let f = 0; f < (opt.hold ?? 110) && !skip; f += 5) await this.wait(5);
+      await new Promise(r => s.tweens.add({ targets: t, alpha: 0, duration: 500, onComplete: r }));
+      t.destroy();
+    }
+    this.pop(node);
+  },
+
   // ── 잠깐 떴다 사라지는 알림 ──
   toast(text, ms = 2200) {
     const s = this.scene;

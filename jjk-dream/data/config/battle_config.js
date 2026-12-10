@@ -28,6 +28,14 @@ DATA.battleConfig = {
   allyAi: { healBelow: 0.35, keepMp: 0.30, mix: 0.85 },   // 체력 35% 이하면 회복·보호 우선 · 주력 30%는 남김 · 가장 센 공격의 85% 이상인 기술은 골고루 섞어 씀
   // 버티기/지는 전투의 턴 세기는 data/troops.js 의 countBy: "round"(기본, 모두 한 번씩) | "leader"(주인공 행동) | "enemy"(적 대장 행동)
 
+  // ── 출전과 교대 (4장: 파티가 메구미 + OC 넷 = 5명) ──
+  //  activeMax : 한 번에 싸우는 최대 인원 (파티가 이보다 많으면 나머지는 대기). 3명 이하 파티는 지금까지와 같음
+  //  mode      : "turn"  = 주인공 차례에 '교대' 명령으로 언제든 바꿈
+  //              "phase" = 교대 명령 없이, 전투(단계)마다 무리의 benchShift 만큼 돌아가며 출전
+  //              "off"   = 교대 없음 (앞의 activeMax 명만)
+  //  swapFree  : true 면 교대해도 차례를 쓰지 않음 (바꾼 뒤 바로 명령을 고름)
+  bench: { activeMax: 4, mode: "turn", swapFree: true },
+
   // ── 집중 (0~100) ──
   focus: { max: 100, onHit: 10, onDamaged: 15, keepAfterBattle: false },
 

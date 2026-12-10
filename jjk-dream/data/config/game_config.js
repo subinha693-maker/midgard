@@ -16,15 +16,30 @@ DATA.config = {
 
   // 임무가 끝나면(완료·포기) 돌아오는 곳 (임무마다 returnTo 로 바꿀 수 있음)
   missionReturn: { map: "kogen_grounds", pos: [12, 8], dir: "down" },
-  // 진 루트 자리: 이 조건이면 OC 선택 화면에 검은 다섯 번째 칸 (지금은 고르면 한 줄만)
-  trueRoute: {
+  // 4장 진입: OC 선택 화면에서 '고르지 않기' (취소). 다섯 번째 칸은 없다.
+  //  · if 가 맞을 때만 취소가 단계 연출이 됨 (아니면 예전처럼: 타이틀로 / 대사 장면 안에서는 '삑')
+  //  · 대사: data/script/oc_select_cancel1 · oc_select_cancel2 · oc_select_cancel2_after · oc_select_cancel3 · oc_select_return
+  ch4Entry: {
     if: "클리어_사츠키 >= 1 && 클리어_요루 >= 1 && 클리어_사키 >= 1 && 클리어_히로 >= 1",
-    bubble: "……",
-    detail: "",
-    lockedLine: "쉿. 아직은 아니예요.",
+    afterClearIf: "클리어_메구미 >= 1",   // 4장을 끝낸 뒤: 취소 한 번에 칸야 목소리 없이 바로 실루엣
+    oc: "megumi_true",                    // 고르게 되는 배역 (data/actors/oc.js)
+    name: "후시구로 메구미",              // 한 자씩 새겨지는 이름
+    dim: [0.16, 0.34],        // 취소 1회 · 2회 뒤 화면이 어두워지는 정도 (0~1)
+    offInterval: 520,         // 초상화가 하나씩 꺼지는 간격 (1000 = 1초)
+    shadowAlpha: 0.28,        // 꺼진 자리에 남는 그림자의 진하기
+    gatherTime: 1100,         // 그림자가 가운데로 모이는 시간
+    riseTime: 900,            // 실루엣이 일어서는 시간
+    engraveInterval: 280,     // 이름 글자가 한 자씩 새겨지는 간격
+    help: "확인: 이 배역으로 무대에 오른다",
+    helpReturn: "확인: 무대에 오른다   취소: 다른 배역 고르기",
   },
+  // 4장(메구미)은 파티가 5명까지 (메구미 + OC 넷). 위에서부터 조건이 맞는 첫 것, 없으면 partyMax
+  partyMaxIf: [ { if: "선택OC == 5", max: 5 } ],
+  // 4장을 끝낸 뒤 타이틀 오른쪽 아래에 떨어진 빨간 리본
+  titleRibbon: { if: "클리어_메구미 >= 1", x: 760, y: 590 },
   // 패배했는데 저장 기록이 없을 때 돌아갈 곳 (위에서부터 조건이 맞는 첫 곳, 없으면 startMap)
   defeatHome: [
+    { if: "장 >= 4", map: "ch4_dorm", pos: [4, 4], dir: "down" },
     { if: "장 >= 3 && 메인진행 >= 7 && !3장_클리어", map: "shibuya_camp", pos: [6, 7], dir: "down" },
   ],
   missionTakesDay: true,   // 임무에서 돌아오면 하루가 지남 (임무마다 takesDay: false 로 끌 수 있음)
@@ -159,7 +174,9 @@ DATA.texts = {
 
   noSave: "남겨둔 기록이 없다.",
   emptySlot: "— 비어 있음 —",
-  savePrompt: "어느 자리에 기록해 둘까?",
+  fakeLoading: "불러오는 중이에요~",     // 4장 ② 가짜 기록 화면의 로딩 글
+  ocCardCleared: "✦ 클리어",           // OC 카드에 붙는 클리어 표시
+  savePrompt: "오늘을 기록해 두시겠어요? 자리를 골라 주세요.",
   saveOverwrite: "이미 남겨둔 기록이 있다. 덮어쓸까?",
   saveDone: "오늘을 기록해 두었다.",
   saveOnlyBed: "기록은 기숙사 침대에서만 남길 수 있다.",

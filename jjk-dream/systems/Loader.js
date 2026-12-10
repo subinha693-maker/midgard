@@ -22,6 +22,21 @@ const Loader = {
     })));
   },
 
+  // 맵의 copyOf: "다른 맵ID" — 바닥·벽·소품을 그 맵에서 그대로 빌려 온다 (4장의 밝은 고전·그림자 시부야)
+  //  빌려 오는 것: tileset ground props legend space start name (자기 맵에 적은 것이 우선)
+  resolveMaps() {
+    const keys = ['tileset', 'ground', 'props', 'legend', 'space', 'start', 'name'];
+    for (const [id, m] of Object.entries(DATA.maps)) {
+      let b = m.copyOf, n = 0;
+      while (b && n++ < 5) {
+        const src = DATA.maps[b];
+        if (!src) { this.report(`맵 <b>${id}</b> 의 copyOf "${b}" 가 없습니다.`); break; }
+        for (const k of keys) if (m[k] === undefined && src[k] !== undefined) m[k] = src[k];
+        b = src.copyOf;
+      }
+    }
+  },
+
   // 그림을 불러오기 시작하면 HTML 로딩 글자는 치움
   bootDone() { const b = document.getElementById('boot'); if (b) b.remove(); },
 

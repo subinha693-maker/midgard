@@ -22,8 +22,11 @@
    · onKill : 이 스킬로 쓰러뜨리면 { focus: 30 }
    · learn  : 배우는 레벨 { satsuki: 5 }  (OC id → 레벨). 시작 레벨 이하면 처음부터 앎
    · anim   : data/animations.js 의 이펙트
+   · sealed : 목록에는 보이지만 쓸 수 없음. 고르면 이 한 줄이 나옴 (4장 마허라가)
+   · rescue : 동료 자동 행동이 '잠듦·가라앉음'(상태의 rescue) 걸린 아군에게 가장 먼저 쓰는 기술
+   · targetLeader : 적이 쓸 때 파티 1번만 노림 / dispel : 대상의 좋은 상태를 지움
    ───────────────────────────────────────── */
-const ALL_OC = (lv) => ({ satsuki: lv, yoru: lv, saki: lv, hiro: lv });
+const ALL_OC = (lv) => ({ satsuki: lv, yoru: lv, saki: lv, hiro: lv, megumi_true: lv });   // megumi_true = 4장 메구미
 
 DATA.skills = {
   // ── 공통 ──
@@ -106,12 +109,15 @@ DATA.skills = {
                desc: "짚인형에 못을 박아 멀리서 타격.", anim: "claw_red" },
 
   // 메구미(꿈속 배역) — 식신 소환 서포터
+  //  (4장의 메구미 megumi_true 도 같은 식신을 learn 으로 배운다)
   gyokuken: { name: "옥견", type: "술식", target: "enemy", cost: { mp: 16 }, formula: "a.mat * 2 - b.def",
-              states: [ { id: "bleed", to: "target", turns: 3 } ], desc: "옥견을 불러 물어뜯게 한다. 출혈.", anim: "claw_red" },
+              states: [ { id: "bleed", to: "target", turns: 3 } ], desc: "옥견을 불러 물어뜯게 한다. 출혈.", anim: "claw_red",
+              learn: { megumi_true: 1 } },
   nue: { name: "누에", type: "술식", target: "enemy", cost: { mp: 22 }, formula: "a.mat * 2.2 - b.mdf",
-         states: [ { id: "bind", to: "target", chance: 0.4 } ], desc: "날개 달린 식신의 전격. 속박을 걸 때가 있다.", anim: "wind_blades" },
+         states: [ { id: "bind", to: "target", chance: 0.4 } ], desc: "날개 달린 식신의 전격. 속박을 걸 때가 있다.", anim: "wind_blades",
+         learn: { megumi_true: 1 } },
   toad_shield: { name: "두꺼비", type: "술식", target: "ally", cost: { mp: 14 }, states: [ { id: "guard", to: "target" } ],
-                 desc: "두꺼비가 아군 하나를 감싼다. 다음 차례까지 받는 피해 절반.", anim: "magic_circle" },
+                 desc: "두꺼비가 아군 하나를 감싼다. 다음 차례까지 받는 피해 절반.", anim: "magic_circle", learn: { megumi_true: 1 } },
   // 나나미 켄토 — 고화력
   ratio_73: { name: "7:3", type: "술식", target: "enemy", cost: { mp: 24 }, formula: "a.atk * 3.2 - b.def * 0.5", crit: true,
               bonus: [ { when: "target hp<=30%", x: 1.5 } ],
@@ -193,4 +199,59 @@ DATA.skills = {
   ruin_collapse: { name: "붕괴", type: "체술", target: "enemies", formula: "a.atk * 1.8 - b.def", desc: "천장이 무너져 내린다.", anim: "burst_fire" },
   mahoraga_blade: { name: "퇴마의 검", type: "체술", target: "enemy", formula: "a.atk * 3 - b.def", desc: "오른팔의 검. 주령에게는 필살.", anim: "slash_cyan" },
   mahoraga_wheel: { name: "법진 회전", type: "술식", target: "enemies", formula: "a.atk * 1.6 - b.def * 0.5", desc: "등 뒤의 법진이 돌며 주변을 휩쓴다.", anim: "magic_circle" },
+
+  // ── 4장 (진 루트) — 후시구로 메구미 (megumi_true) · 십종영법 ──
+  //  옥견·누에·두꺼비는 위의 것을 그대로. 영역전개는 메인 ③ 대사의 { learn: "domain_kangou" } 로 익힌다
+  tatto: { name: "탈토", type: "술식", target: "allies", cost: { mp: 24 }, states: [ { id: "tatto", to: "target", turns: 3 } ],
+           desc: "토끼 떼가 전장을 뒤덮는다. 3턴 동안 아군 전체 회피 ↑.", anim: "sparkle_swirl", learn: { megumi_true: 1 } },
+  manzo: { name: "만상", type: "술식", target: "enemies", cost: { mp: 34 }, formula: "a.mat * 1.9 - b.mdf",
+           states: [ { id: "slow", to: "target", chance: 0.6, turns: 2 } ], desc: "코끼리 식신의 물줄기. 적 전체 피해 + 속도 저하.", anim: "tornado",
+           learn: { megumi_true: 1 } },
+  daija: { name: "대사", type: "술식", target: "enemy", cost: { mp: 28 }, formula: "a.mat * 2.4 - b.def",
+           states: [ { id: "bind", to: "target", chance: 0.7 } ], desc: "땅 밑에서 솟은 큰 뱀이 휘감는다. 높은 확률로 속박.", anim: "vortex_dark",
+           learn: { megumi_true: 1 } },
+  // 대사의 '원아'는 원작 이름 원록(圓鹿)으로 — 회복과 술식 해제를 맡는 사슴
+  enroku: { name: "원록", type: "술식", target: "allies", cost: { mp: 40 }, heal: "22%", cleanse: true,
+            desc: "둥근 사슴이 빛을 뿌린다. 아군 전체 체력 22% 회복 + 해로운 상태 해제.", anim: "sparkle_swirl", learn: { megumi_true: 1 } },
+  // 마허라가: 목록에는 보이지만 쓰지 않는다 (sealed = 고르면 나오는 한 줄)
+  mahoraga_call: { name: "팔악검 이계신장 마허라가", type: "술식", target: "enemy", sealed: "…이건, 이제 안 써.",
+                   desc: "후루베 유라유라. — 이제 부르지 않는다.", learn: { megumi_true: 1 } },
+  // 메인 ③ 3-4 에서 익힘 (learn 동작)
+  domain_kangou: { name: "영역전개 · 감합암예정체", type: "영역", target: "self", cost: { mp: "all", focus: 100 }, perBattle: 1,
+                   domain: { state: "domain_kangou", turns: 3 },
+                   desc: "그림자가 가장자리까지 꽉 닫힌다. 3턴 동안 술식·체술 위력 ↑, 반드시 맞힌다.", anim: "vortex_dark" },
+  // 최종전 마무리 — 메구미 + OC 넷의 합동 공격 (data/troops.js 의 grantSkills 로만)
+  five_shadows: { name: "다섯 그림자", type: "술식", target: "enemy", formula: "a.mat * 9 + a.atk * 4", sureHit: true, crit: true, noAdapt: true,
+                  desc: "다섯 개의 그림자가 하나로 겹친다.", anim: "vortex_dark" },
+
+  // 4장 동료(OC)만 쓰는 구하기 기술 — rescue: 동료 자동 행동이 잠듦·가라앉음에 걸린 아군에게 가장 먼저 씀
+  wake_up: { name: "흔들어 깨우기", type: "체술", target: "ally", rescue: true, cleanse: true,
+             desc: "잠든 아군을 흔들어 깨운다 (해로운 상태 해제).", anim: "sparkle_swirl" },
+  cover_megumi: { name: "감싸기", type: "체술", target: "ally", rescue: true, cleanse: true, states: [ { id: "guard", to: "target" } ],
+                  desc: "아군 하나를 몸으로 감싼다. 해로운 상태를 풀고 다음 차례까지 받는 피해 절반.", anim: "magic_circle" },
+
+  // ── 4장 적 ──
+  shadow_needle: { name: "그림자 바늘", type: "체술", target: "enemy", formula: "a.atk * 1.9 - b.def", states: [ { id: "bleed", to: "target", turns: 3, chance: 0.5 } ],
+                   desc: "그림자 속에서 날아오는 바늘.", anim: "slash_cyan" },
+  shadow_vanish: { name: "그림자 숨기", type: "술식", target: "self", states: [ { id: "hidden", to: "self", turns: 1 } ],
+                   desc: "사츠키의 은신을 흉내 낸다.", anim: "sparkle_swirl" },
+  shadow_order: { name: "가문의 명령", type: "체술", target: "enemy", formula: "a.atk * 3.2 - b.def", desc: "명령을 이행하라.", anim: "slash_cyan" },
+  rewind_dispel: { name: "되감아", type: "술식", target: "enemies", formula: "a.mat * 1.2 - b.mdf", dispel: true,
+                   desc: "처음으로. 아군에게 걸린 좋은 상태를 지운다.", anim: "vortex_dark" },
+  rewind_self: { name: "태어나기 전으로", type: "술식", target: "self", heal: "6%", desc: "상처를 되감는다.", anim: "sparkle_swirl" },
+  frame_crush: { name: "빈 액자", type: "체술", target: "enemy", formula: "a.atk * 2.4 - b.def", desc: "사진 없는 액자가 덮쳐 온다.", anim: "claw_red" },
+  faded_dog: { name: "바랜 옥견", type: "술식", target: "enemy", formula: "a.mat * 2 - b.def", desc: "색이 바랜 옥견.", anim: "claw_red" },
+  faded_nue: { name: "바랜 누에", type: "술식", target: "enemies", formula: "a.mat * 1.3 - b.mdf", desc: "색이 바랜 누에의 전격.", anim: "wind_blades" },
+  instead_of_you: { name: "당신 대신", type: "술식", target: "enemy", targetLeader: true, states: [ { id: "usurped", to: "target" } ], selfGauge: 40,
+                    desc: "네 차례는 내가 대신 할게.", anim: "vortex_dark" },
+  rest_now: { name: "넌 쉬어", type: "술식", target: "enemy", targetLeader: true, states: [ { id: "sleep", to: "target", turns: 3 } ],
+              desc: "넌 쉬어. 지쳤잖아.", anim: "vortex_dark" },
+  gear_crush: { name: "톱니 물기", type: "체술", target: "enemy", formula: "a.atk * 2.4 - b.def", desc: "톱니가 맞물린다.", anim: "claw_red" },
+  chime: { name: "종소리", type: "술식", target: "enemies", formula: "a.mat * 1.5 - b.mdf", states: [ { id: "slow", to: "target", chance: 0.3, turns: 2 } ],
+           desc: "땡—. 머리가 울린다.", anim: "magic_circle" },
+  inner_wave: { name: "가라앉는 물결", type: "술식", target: "enemies", formula: "a.mat * 1.6 - b.mdf", desc: "검은 물이 차오른다.", anim: "vortex_dark" },
+  inner_grasp: { name: "그림자 손", type: "체술", target: "enemy", formula: "a.atk * 2.6 - b.def", desc: "바닥에서 손이 뻗어 나온다.", anim: "claw_red" },
+  inner_wheel: { name: "팔각 바퀴", type: "술식", target: "enemies", formula: "a.mat * 2.0 - b.mdf * 0.6", desc: "그림자 속에서 법진이 한 칸 돈다.", anim: "magic_circle" },
+  sink: { name: "가라앉아", type: "술식", target: "enemy", targetLeader: true, states: [ { id: "sinking", to: "target", turns: 4 } ],
+          desc: "여기가 제일 조용해.", anim: "vortex_dark" },
 };

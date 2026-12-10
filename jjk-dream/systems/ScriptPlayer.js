@@ -59,11 +59,11 @@ const ScriptPlayer = {
       // 한 줄 조건 { ..., if: "조건" }
       if (L.if !== undefined && !Cond.test(L.if)) continue;
       // 그림이 바뀌는 동작이면 대화창을 닫는다 (대사·선택지·값 바꾸기는 그대로)
-      const keepMsg = ['say', 'text', 'choice', 'set', 'add', 'item', 'yen', 'join', 'leave', 'exp', 'oc', 'sound', 'clock', 'freeze']
+      const keepMsg = ['say', 'text', 'choice', 'set', 'add', 'item', 'yen', 'join', 'leave', 'exp', 'oc', 'sound', 'clock', 'freeze', 'learn', 'fakeSave']
         .some(k => k in L);
       if (!keepMsg) UI.msg.hide();
       // 검은 화면 내레이션 뒤에 그림이 바뀌는 동작이 오면 막을 걷는다 (대사·선택지·값 바꾸기·대기는 검은 화면 위에서 그대로)
-      if (!['narrate', 'say', 'text', 'choice', 'set', 'add', 'wait', 'oc', 'sound', 'fade', 'jump', 'goto', 'ocSelect', 'warp', 'join', 'leave'].some(k => k in L) && UI.curtain) await UI.endNarration();
+      if (!['narrate', 'say', 'text', 'choice', 'set', 'add', 'wait', 'oc', 'sound', 'fade', 'jump', 'goto', 'ocSelect', 'warp', 'join', 'leave', 'credits', 'learn', 'heal'].some(k => k in L) && UI.curtain) await UI.endNarration();
       await this.command(L, run);
     }
   },
@@ -89,7 +89,9 @@ const ScriptPlayer = {
 
     // ── 선택지 { choice: [...], set: "변수", cancel: 번호 } → 변수에 1부터 번호
     if ('choice' in L) {
-      let i = await UI.choose(L.choice, { cancel: L.cancel !== undefined });
+      // 보기 하나를 { text: "글", if: "조건" } 로 쓰면 조건이 안 맞을 때 빈 칸(고를 수 없음)이 된다
+      const opts = L.choice.map(o => typeof o === 'string' ? o : (Cond.test(o.if) ? fillText(o.text) : { label: '', enabled: false }));
+      let i = await UI.choose(opts, { cancel: L.cancel !== undefined });
       if (i < 0) i = (L.cancel || L.choice.length) - 1;
       if (L.set) Flags.set(L.set, i + 1);
       UI.msg.hide();
@@ -170,8 +172,33 @@ const ScriptPlayer = {
         Object.assign(Game.state, here);
         await Field.transform(Game.oc().sprite);
       }
+      // 시작 장면이 따로 있는 배역(oc.js 의 startScene — 4장 메구미)이면 지금 장면 대신 그쪽으로
+      const start = Game.oc() && Game.oc().startScene;
+      if (start && this.has(start)) {
+        run.scene = start;
+        await this.exec(DATA.script[start], run);
+        run.stop = true;
+      }
       return;
     }
+
+    // ── 스킬 익히기 { learn: "스킬ID", who: "주인공" | 캐릭터id } — 레벨과 상관없이 바로 (4장 영역전개)
+    if ('learn' in L) {
+      const who = !L.who || L.who === '주인공' ? Game.leader() : Party.find(L.who);
+      if (!who || !DATA.skills[L.learn]) { Loader.warn(`learn: "${L.who || '주인공'}" 또는 스킬 "${L.learn}" 을 찾을 수 없습니다`); return; }
+      who.extra = who.extra || [];
+      if (!who.extra.includes(L.learn)) who.extra.push(L.learn);
+      if (!L.quiet) UI.toast(fillText(DATA.texts.learnedSkill, { name: Party.name(who.id), skill: DATA.skills[L.learn].name }));
+      return;
+    }
+
+    // ── 가짜 기록 화면 (4장 '불러오는 중'). 진짜 저장 칸은 절대 건드리지 않는다 (systems/Menu.js 의 FakeSave)
+    //  { fakeSave: "open" } 하얀 화면 + 빈 저장 칸 / { fakeSave: "write", slot: 1, stamp: "글" } 저절로 기록
+    //  { fakeSave: "load", text: "불러오는 중…" } 막대가 차오름 / { fakeSave: "split" } 창이 반으로 갈라짐 / { fakeSave: "close" }
+    if ('fakeSave' in L) { await FakeSave.run(L); return; }
+
+    // ── 크레딧 { credits: ["줄", …] } 검은 화면에 한 줄씩 떠올랐다 사라짐
+    if ('credits' in L) { await UI.credits(L.credits.map(t => fillText(t)), L); return; }
 
     // ── 효과음 { sound: "이름" } → assets/sounds/이름.ogg (없으면 조용히 넘어감)
     if ('sound' in L) { playSound(L.sound, L.volume); return; }

@@ -18,8 +18,24 @@ class TitleScene extends Phaser.Scene {
     }
     this.add.text(W / 2, 170, DATA.config.title, { fontFamily: DATA.config.font, fontSize: '56px', color: '#ffe6f2', stroke: '#3a0f2a', strokeThickness: 6 }).setOrigin(0.5);
     this.add.text(W / 2, 232, DATA.config.subtitle, { fontFamily: DATA.config.font, fontSize: '20px', color: '#d9a7c4' }).setOrigin(0.5);
+    this.drawRibbon();
     this.cameras.main.fadeIn(400);
     this.menu();
+  }
+
+  // 4장을 끝낸 뒤: 오른쪽 아래 구석에 떨어진 빨간 리본 (data/config 의 titleRibbon)
+  drawRibbon() {
+    const r = DATA.config.titleRibbon;
+    if (!r || !Cond.test(r.if)) return;
+    const g = this.add.graphics({ x: r.x, y: r.y }).setAngle(-18);
+    g.fillStyle(0xb0182e, 1);
+    g.fillTriangle(0, 0, -22, -11, -22, 11);        // 왼쪽 고리
+    g.fillTriangle(0, 0, 22, -11, 22, 11);          // 오른쪽 고리
+    g.fillStyle(0x8a0f22, 1);
+    g.fillTriangle(-3, 2, -14, 24, -6, 24);         // 늘어진 끈
+    g.fillTriangle(3, 2, 12, 22, 4, 23);
+    g.fillStyle(0xe03a52, 1); g.fillCircle(0, 0, 4);  // 매듭
+    g.setAlpha(0.9);
   }
 
   async menu() {

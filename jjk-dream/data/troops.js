@@ -12,6 +12,14 @@
    · grantSkills : 이 전투에서만 생기는 스킬 [{ who: OCid, id: 스킬ID, fromRound: 몇 라운드부터, text: 열릴 때 글 }]
    · trackUse  : { 스킬ID: "변수" } 아군이 그 스킬을 쓴 횟수를 전투 뒤 변수에 적음 (같은 변수면 합계)
    · bg      : 전투 배경 색 두 개 [위, 아래] (없으면 기본)
+   · grantSkills 의 who: "leader" = 파티 1번 / enemyHpBelow: 적 체력이 그 % 아래일 때부터
+   · finisher : 마지막 일격 고정 { who: 캐릭터id | "leader", skill: 스킬ID, hint: 체력 1에서 멈출 때 글 }
+                (정해진 사람·기술이 아니면 적이 체력 1에서 버팀. 그 사람이 쓰러지면 고정이 풀림)
+   · clock    : 시계 기믹 (4장 태엽 주령) — 라운드마다 바늘이 돌고 end 에 닿으면 '불러오기'
+                { end, perRound, speedPerLoop, maxPerRound, defPerLoop, minDef, loopVar, weakState, weakIf, text, after }
+   · hpEvents : 적 체력이 below% 아래로 내려가면 한 번 [{ below, name, text(대사), banner, echo(배경 글), state: { to: "leader"|"allies"|"enemy", id, turns } }]
+   · benchShift : 교대 방식이 "phase"(battle_config 의 bench)일 때, 출전 멤버를 이만큼 돌림
+   · noSwap   : true 면 이 전투에서는 교대 명령이 없음
    ───────────────────────────────────────── */
 DATA.troops = {
   // ── 4급 시험용 (디버그 메뉴 "4급 주령 테스트 전투") ──
@@ -87,6 +95,34 @@ DATA.troops = {
   mahoraga_survive: { name: "마허라가", enemies: ["mahoraga"], mode: "survive", turns: 6, countBy: "round", canEscape: false,
                       grantSkills: [ { who: "yoru", id: "yoru_final_cut", fromRound: 3, text: "…아직, 한 번은 남았다. 「공간 베기 · 끝」" } ],
                       bg: ["#0a0a0a", "#2a2626"] },
+  // ── 4장 (진 루트) ──
+  calm_g1:     { name: "졸린 주령들", enemies: ["calm_wisp", "calm_bat"], mode: "normal" },
+  calm_g2:     { name: "한낮의 주령", enemies: ["calm_bat", "calm_bat", "calm_wisp"], mode: "normal" },
+  // 1-4: 마지막 일격은 사츠키 (그림자째 벤다)
+  ch4_shade_g1: { name: "그림자 행인", enemies: ["shade_walker", "shade_crow"], mode: "normal" },
+  ch4_shade_g2: { name: "교차로의 그림자들", enemies: ["shade_walker", "shade_walker", "shade_crow"], mode: "normal" },
+  ch4_kage:    { name: "카게 가문의 그림자", enemies: ["kage_shadow"], mode: "normal", canEscape: false, bg: ["#0e0c16", "#2a2436"],
+                 finisher: { who: "satsuki_k", hint: "그림자가 버틴다. …마지막 일격은 사츠키의 것." } },
+  // 1-5: 히로가 메구미를 감싸며 받은 상처는 되감지 않는다
+  ch4_frame:   { name: "빈 액자의 주령", enemies: ["frame_curse"], mode: "normal", canEscape: false, bg: ["#1a1418", "#3a3038"],
+                 hpEvents: [ { below: 50, name: "히로", text: "…이건 남겨 둘게요." } ] },
+  // 1-6: 빈 배역 — 당신 대신 · 넌 쉬어 (사츠키·히로가 깨워 줌)
+  ch4_empty:   { name: "빈 배역 '후시구로 메구미'", enemies: ["empty_role"], mode: "normal", canEscape: false, bg: ["#2a1810", "#5a3018"],
+                 hpEvents: [ { below: 50, name: "빈 배역", text: "넌 쉬어. 지쳤잖아." } ] },
+  // 2-4: 시계. 바늘이 6시에 닿으면 불러오기(아군만 처음으로). 단서 셋이면 약점이 처음부터. 마지막은 요루의 결과선행 베기
+  ch4_clock:   { name: "연출부의 태엽 주령", enemies: ["clock_curse"], mode: "normal", canEscape: false, bg: ["#1a140a", "#4a3a1a"],
+                 clock: { end: 6, perRound: 1, speedPerLoop: 0.2, maxPerRound: 2, defPerLoop: 0.06, minDef: 0.5, loopVar: "반복_횟수",
+                          weakState: "clock_weak", weakIf: "반복_단서_시계탑 && 반복_단서_태엽 && 반복_단서_선행",
+                          text: "불러오는 중이에요~", after: "처음으로 돌아왔다. …태엽의 상처는 그대로다." },
+                 finisher: { who: "yoru_k", skill: "result_first", hint: "종이 울리려고 몸을 떤다. …요루, 한 박자 먼저!" } },
+  // 3-5: 내면 주령 1단계 — 메구미 + OC 셋 (넷째는 교대)
+  ch4_inner1:  { name: "내면 주령", enemies: ["shadow_echo_a", "inner_curse", "shadow_echo_b"], mode: "normal", canEscape: false, bg: ["#06060c", "#1a1a2a"],
+                 hpEvents: [ { below: 75, echo: "롯폰기 폐건물" }, { below: 50, echo: "교류회의 숲" }, { below: 25, echo: "할로윈의 플랫폼" } ] },
+  // 3-5: 2단계 — 가라앉아 · 30% 아래에서 흰빛 너머의 목소리 · 마지막은 다섯 그림자
+  ch4_inner2:  { name: "사라지고 싶은 마음", enemies: ["inner_curse2"], mode: "normal", canEscape: false, bg: ["#000000", "#14142a"], benchShift: 1,
+                 hpEvents: [ { below: 30, name: "？？？", text: "후시구로! 거기 있지! 안 놓을 거야!", banner: "흰빛 너머의 목소리 — 영역의 그림자가 짙어진다", state: { to: "leader", id: "itadori_voice" } } ],
+                 grantSkills: [ { who: "leader", id: "five_shadows", enemyHpBelow: 15, text: "다섯 개의 그림자가 겹친다 — 「다섯 그림자」" } ],
+                 finisher: { who: "leader", skill: "five_shadows", hint: "그림자가 버틴다. …다섯이 함께." } },
   // ── 임무용 (data/missions.js · 임무 맵의 encounter) ──
   park_g4:   { name: "공원의 잔챙이", enemies: ["wasp", "bat_demon"], mode: "normal" },
 };

@@ -78,4 +78,38 @@ DATA.guests = {
     desc: "탈샐러리맨 1급 주술사. 오늘은 퇴근이 늦어진다.",
   },
 
+  // ── 4장 (진 루트) — 메구미의 조각이 된 OC 넷. 고정 레벨 동료 (임무가 끝나도 빠지지 않음)
+  //    스킬은 1~4장 OC 것을 그대로 + 구하기 기술(흔들어 깨우기·감싸기)
+  satsuki_k: {
+    name: "카게 사츠키", sprite: "satsuki", grade: "3급", weaponType: "카타나",
+    level: 30,
+    stats: { hp: 2300, mp: 330, atk: 250, mat: 90, def: 115, mdf: 80, spd: 215, luk: 180 },
+    skills: ["attack", "ingi_hide", "batto", "anatomy_strike", "masterpiece", "kokusen", "aesthetic", "wake_up", "cover_megumi"],
+    ai: { style: "attack", prefer: ["masterpiece", "batto"] },
+    desc: "칼집 밖의 아이. 아름다운 쪽을 고른다.",
+  },
+  hiro_k: {
+    name: "나카무라 히로", sprite: "hiro", grade: "2급", weaponType: "검",
+    level: 30,
+    stats: { hp: 3200, mp: 300, atk: 180, mat: 70, def: 200, mdf: 145, spd: 150, luk: 110 },
+    skills: ["attack", "rewind_guard", "taunt", "retrace", "counter_rewind", "kokusen", "auto_rewind", "wake_up", "cover_megumi"],
+    ai: { style: "support", prefer: ["taunt"] },
+    desc: "되감을 처음이 없는 사람. 오늘 생긴 상처는 되감지 않는다.",
+  },
+  yoru_k: {
+    name: "시라이 요루", sprite: "yoru", grade: "준1급", weaponType: "검",
+    level: 30,
+    stats: { hp: 2450, mp: 380, atk: 225, mat: 140, def: 130, mdf: 115, spd: 240, luk: 130 },
+    skills: ["attack", "time_sense", "accel", "result_first", "space_cut", "kokusen", "cover_megumi"],
+    ai: { style: "attack", prefer: ["result_first"] },
+    desc: "마흔일곱 번의 아침을 기억하는 사람.",
+  },
+  saki_k: {
+    name: "니시우에 사키", sprite: "saki", grade: "1급", weaponType: "우산 주구",
+    level: 30,
+    stats: { hp: 2200, mp: 580, atk: 110, mat: 265, def: 105, mdf: 165, spd: 155, luk: 140 },
+    skills: ["attack", "rain", "fog", "lightning", "flood", "typhoon", "kokusen", "cover_megumi"],
+    ai: { style: "balanced", prefer: ["lightning", "flood"] },
+    desc: "안개 끝에서 돌아온 사람. 보수는 나중에 받는다.",
+  },
 };

@@ -43,12 +43,14 @@ const Menu = {
 
   partySummary() {
     const S = DATA.texts.stats;
+    const many = Game.state.party.length > 3;   // 4명 이상이면 한 사람을 두 줄로
     return Game.state.party.map(m => {
       const st = Party.stats(m);
       const d = Party.def(m.id);
       const tag = Party.isOC(m.id) ? `${d.grade} · ${d.role}` : `게스트 · ${d.grade || ''}`;
+      if (many) return `${d.name}   ${S.level} ${m.level}   ${tag}\n  ${S.hp} ${m.hp}/${st.hp}   ${S.mp} ${m.mp}/${st.mp}   ${S.focus} ${m.focus}`;
       return `${d.name}   ${S.level} ${m.level}\n  ${tag}\n  ${S.hp} ${m.hp}/${st.hp}   ${S.mp} ${m.mp}/${st.mp}   ${S.focus} ${m.focus}`;
-    }).join('\n\n');
+    }).join(many ? '\n' : '\n\n');
   },
 
   // 파티원 고르기 → 번호(취소 -1)
@@ -237,8 +239,92 @@ const Menu = {
     const lines = [`[${T.recordClear}]`];
     for (const key in DATA.oc) {
       const oc = DATA.oc[key];
+      if (oc.secret && !(Number(Flags.get(oc.clearFlag)) > 0)) continue;   // 숨은 배역은 끝까지 본 뒤에만
       lines.push(`  ${oc.name} (${oc.difficulty})  —  ${Flags.get(oc.clearFlag)}회`);
     }
     await UI.showText(40, 40, SCREEN_W - 80, SCREEN_H - 80, `${T.recordsTitle}\n\n` + lines.join('\n'), { size: 19, lineSpacing: 4 });
+  },
+};
+
+// ───────────── 가짜 기록 화면 (4장 메인 ② '불러오는 중이에요~') ─────────────
+// 진짜 저장 화면과 똑같이 생겼지만 Save 를 한 번도 부르지 않는다 → 플레이어의 저장 칸은 그대로.
+// 대사 파일: { fakeSave: "open" | "write" | "load" | "split" | "close", slot, stamp, text }
+const FakeSave = {
+  o: null,
+
+  async run(L) {
+    const op = L.fakeSave;
+    if (op === 'open') return this.open(L);
+    if (!this.o) this.open(L);
+    if (op === 'write') return this.write(L.slot || 1, fillText(L.stamp || ''));
+    if (op === 'load') return this.load(fillText(L.text || DATA.texts.fakeLoading));
+    if (op === 'split') return this.split();
+    if (op === 'close') return this.close(L.time);
+    Loader.warn(`fakeSave: "${op}" 을 모르겠습니다 (open / write / load / split / close)`);
+  },
+
+  open() {
+    if (this.o) return;
+    const s = UI.scene, T = DATA.texts, n = DATA.config.saveSlots;
+    const o = this.o = { list: [] };
+    o.white = s.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0xffffff, 1).setOrigin(0).setDepth(150).setAlpha(0);
+    s.tweens.add({ targets: o.white, alpha: 1, duration: 500 });
+    const x = 40, y = 140, w = SCREEN_W - 80, rowH = 36, h = 56 + n * rowH;
+    o.win = new Win(s, x, y, w, h, { depth: 160 });
+    o.title = makeText(s, x + 20, y + 14, T.savePrompt, { size: 18, color: winStyle().nameColor }).setDepth(161);
+    o.rows = [];
+    for (let i = 0; i < n; i++) o.rows.push(makeText(s, x + 46, y + 48 + i * rowH, `${i + 1}. ${T.emptySlot}`, { size: 20 }).setDepth(161));
+    o.cursor = makeText(s, x + 20, y + 48, '▶', { size: 20, color: '#ffd27a' }).setDepth(161);
+    o.rowH = rowH; o.y = y; o.x = x; o.w = w; o.h = h;
+    o.list.push(o.white, o.win, o.title, o.cursor, ...o.rows);
+    return UI.wait(30);
+  },
+
+  // 커서가 저절로 움직여 그 칸에 글자가 한 자씩 채워진다
+  async write(slot, stamp) {
+    const o = this.o, s = UI.scene;
+    for (let i = 0; i < slot; i++) { o.cursor.setY(o.y + 48 + i * o.rowH); await UI.wait(18); }
+    for (let k = 0; k < 3; k++) { o.cursor.setVisible(false); await UI.wait(6); o.cursor.setVisible(true); await UI.wait(6); }
+    const row = o.rows[slot - 1];
+    row.setText(`${slot}. `);
+    for (const ch of [...stamp]) { row.setText(row.text + ch); await UI.wait(3); }
+    s.cameras.main.flash(120, 255, 255, 255);
+    await UI.wait(20);
+  },
+
+  async load(text) {
+    const o = this.o, s = UI.scene;
+    const by = o.y + o.h + 24;
+    const label = makeText(s, SCREEN_W / 2, by, text, { size: 18, color: '#3a1a2e', stroke: 0, origin: [0.5, 0] }).setDepth(161);
+    const back = s.add.rectangle(SCREEN_W / 2 - 200, by + 34, 400, 10, 0xd8c8d8).setOrigin(0, 0.5).setDepth(161);
+    const bar = s.add.rectangle(SCREEN_W / 2 - 200, by + 34, 0, 10, 0xd65a8c).setOrigin(0, 0.5).setDepth(162);
+    o.list.push(label, back, bar);
+    await new Promise(r => s.tweens.add({ targets: bar, width: 400, duration: 1400, ease: 'Sine.inOut', onComplete: r }));
+    await UI.wait(12);
+  },
+
+  // 창이 반으로 쪼개진다 (요루의 결과선행 베기)
+  async split() {
+    const o = this.o, s = UI.scene;
+    s.cameras.main.flash(200, 255, 255, 255);
+    const line = s.add.rectangle(0, o.y + o.h / 2, SCREEN_W, 3, 0x3a1a2e).setOrigin(0, 0.5).setDepth(170);
+    o.list.push(line);
+    await UI.wait(20);
+    const top = o.list.filter(x => x !== o.white && x !== line && x.y !== undefined && x.y < o.y + o.h / 2);
+    const bottom = o.list.filter(x => x !== o.white && x !== line && x.y !== undefined && x.y >= o.y + o.h / 2);
+    top.forEach(x => s.tweens.add({ targets: x, y: x.y - 60, alpha: 0, angle: -3, duration: 700 }));
+    bottom.forEach(x => s.tweens.add({ targets: x, y: x.y + 60, alpha: 0, angle: 3, duration: 700 }));
+    s.tweens.add({ targets: line, alpha: 0, duration: 700 });
+    await UI.wait(46);
+  },
+
+  async close(time) {
+    const o = this.o;
+    if (!o) return;
+    this.o = null;
+    const s = UI.scene;
+    o.list.filter(x => x !== o.white).forEach(x => x.destroy());
+    await new Promise(r => s.tweens.add({ targets: o.white, alpha: 0, duration: (time ?? 30) * 1000 / 60, onComplete: r }));
+    o.white.destroy();
   },
 };

@@ -48,7 +48,7 @@ const Mission = {
     const ch = Number(Flags.get('장')) || 1;
     return Object.entries(DATA.missions || {}).filter(([id, m]) => {
       if (m.kind !== 'sub') return false;
-      if (ch >= 3 && !((m.chapter || 0) >= 3)) return false;
+      if (ch >= 3 && !((m.chapter || 0) >= ch)) return false;   // 3장부터는 그 장의 서브만
       if (!m.repeat && this.clears(id)) return false;
       if (m.gapDay !== undefined && !(gap && gd >= m.gapDay)) return false;
       return Cond.test(m.if);
@@ -198,7 +198,9 @@ const Mission = {
     if (Field.frozen) Field.freeze(false);
     if (cur.veil) await Field.veilUp();
     this.restoreGap(cur);
-    await this.goHome(cur, this.def(cur.id) || {}, run, null);
+    // 포기는 장면으로 이어지지 않으므로: retreatTo 가 있으면 그곳으로, 화면은 항상 다시 밝힌다
+    const m = this.def(cur.id) || {};
+    await this.goHome(cur, { ...m, returnTo: m.retreatTo || m.returnTo, silentClear: false }, run, null);
   },
 
   async goHome(cur, m, run, afterScene, opt = {}) {

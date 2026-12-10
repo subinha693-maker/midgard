@@ -8,7 +8,8 @@
 DATA.script.mission_exit = [
   { if: "!임무중", then: [ { end: true } ] },
   { text: "임무를 그만두고 고전으로 돌아갈까? (보상 없음, 하루가 지남)", if: "장 < 3" },
-  { text: "임무를 그만두고 천막으로 돌아갈까? (보상 없음)", if: "장 >= 3" },
+  { text: "임무를 그만두고 천막으로 돌아갈까? (보상 없음)", if: "장 == 3" },
+  { text: "그만두고 기숙사로 돌아갈까? (보상 없음)", if: "장 >= 4" },
   { choice: ["돌아간다", "계속한다"], set: "임무포기선택", cancel: 2 },
   { if: "임무포기선택 == 1", then: [ { mission: "retreat" } ], else: [ { stepBack: true } ] },
 ];

@@ -126,6 +126,9 @@ class FieldScene extends Phaser.Scene {
     // 화면 색 (map.shade = { color, alpha }) — 밤거리 등
     if (map.shade) this.mapObjs.push(this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, hexColor(map.shade.color || '#000000'), map.shade.alpha ?? 0.3)
       .setOrigin(0).setScrollFactor(0).setDepth(940000));
+    // 색조 (map.tint) — 같은 맵을 다른 분위기로 다시 쓸 때 (4장 밝은 고전·그림자 시부야)
+    this.tintObj = null; this.tintKey = null;
+    this.refreshTint();
 
     // 포털
     this.portals = map.portals || [];
@@ -379,7 +382,23 @@ class FieldScene extends Phaser.Scene {
   }
 
   // 조건이 바뀌면 NPC가 나타나거나 사라진다
+  //  tint: { color, alpha, mode: "add" | "multiply" | "normal" }  또는 [{ if: "조건", color, alpha, mode }, …] (조건이 맞는 첫 것)
+  refreshTint() {
+    const list = [].concat(this.map && this.map.tint || []);
+    const i = list.findIndex(t => Cond.test(t.if));
+    if (i === this.tintKey) return;
+    this.tintKey = i;
+    if (this.tintObj) { this.tintObj.destroy(); this.tintObj = null; }
+    const t = list[i];
+    if (!t) return;
+    const mode = { add: Phaser.BlendModes.ADD, multiply: Phaser.BlendModes.MULTIPLY, screen: Phaser.BlendModes.SCREEN }[t.mode] || Phaser.BlendModes.NORMAL;
+    this.tintObj = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, hexColor(t.color || '#000000'), t.alpha ?? 0.25)
+      .setOrigin(0).setScrollFactor(0).setDepth(939000).setBlendMode(mode);
+    this.mapObjs.push(this.tintObj);
+  }
+
   refreshEvents() {
+    this.refreshTint();
     for (const ev of this.evList || []) {
       const vis = Cond.test(ev.def.show);
       ev.visible = vis;
@@ -642,7 +661,9 @@ class FieldScene extends Phaser.Scene {
   fade(mode, frames, color) {
     const cam = this.cameras.main;
     const ms = Math.max(1, frames * 1000 / 60);
-    const [r, g, b] = color === 'white' ? [255, 255, 255] : [0, 0, 0];
+    // color: "white" / "#5a0010" 같은 색 글자 (없으면 검정)
+    const hc = typeof color === 'string' && color[0] === '#' ? hexColor(color) : null;
+    const [r, g, b] = color === 'white' ? [255, 255, 255] : hc !== null ? [(hc >> 16) & 255, (hc >> 8) & 255, hc & 255] : [0, 0, 0];
     // 앞의 페이드(예: wait: false 로 천천히 어두워지는 중)가 아직 진행 중이면 끊고 새로 시작
     // (그대로 두면 Phaser 가 새 페이드를 무시해 끝 신호가 오지 않음)
     if (cam.fadeEffect.isRunning) cam.fadeEffect.reset();

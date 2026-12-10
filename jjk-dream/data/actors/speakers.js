@@ -47,4 +47,16 @@ DATA.speakers = {
   "시라이 요루":   { portrait: null, sprite: "yoru" },
   "니시우에 사키": { portrait: null, sprite: "saki" },
   "나카무라 히로": { portrait: null, sprite: "hiro" },
+
+  // 4장 (진 루트)
+  "동기 메구미":   { portrait: "megumi", sprite: "megumi" },   // 칸야가 변장한 '창가의 메구미'
+  "츠미키":        { portrait: null, sprite: "tsumiki" },
+  "사츠키":        { portrait: null, sprite: "satsuki" },
+  "요루":          { portrait: null, sprite: "yoru" },
+  "사키":          { portrait: null, sprite: "saki" },
+  "히로":          { portrait: null, sprite: "hiro" },
+  "내면 주령":     { portrait: null, sprite: "megumi_shadow" },
+  "카게 가문의 그림자": { portrait: null, sprite: "kage_shadow" },
+  "그림자 주령":   { portrait: null, sprite: null },
+  "？？？":        { portrait: null, sprite: null },   // 전각 물음표: 칸야가 아닌 '모르는 목소리' (문 밖·흰빛 너머)
 };

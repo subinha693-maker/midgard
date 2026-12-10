@@ -21,6 +21,7 @@ const Debug = {
       { label: '임무 바로 시작', desc: 'data/missions.js 의 임무를 게시판 조건과 상관없이 바로 시작' },
       { label: '하루 넘기기', desc: '날짜 +1 (공백기면 공백기 일수도 +1). 서브 임무가 늘어나는지 볼 때' },
       { label: '맵 길 검사', desc: '모든 맵에서 시작 위치부터 걸어서 닿을 수 없는 이벤트·출구를 찾는다' },
+      { label: '4장 준비 (클리어 기록)', desc: 'OC 4명 클리어 기록을 켜거나 끈다 (영구 데이터). 켜면 OC 선택 화면에서 취소로 4장에 들어갈 수 있다. 끌 때는 클리어_메구미 도 0' },
       { label: '닫기', desc: '' },
     ];
     const w = UI.openList({ x: 16, y: 120, w: 300, items, title: '디버그',
@@ -29,7 +30,7 @@ const Debug = {
     try {
       while (true) {
         const i = await w.choose();
-        if (i < 0 || i === 13) break;
+        if (i < 0 || i === 14) break;
         if (i === 0) { playId = await this.pickScene(); if (playId) break; }
         if (i === 1) await this.flagEditor();
         if (i === 2) { if (await this.warpMenu()) break; }
@@ -43,6 +44,13 @@ const Debug = {
         if (i === 10) { missionId = await this.pickMission(); if (missionId) break; }
         if (i === 11) Day.next();
         if (i === 12) await this.pathCheckScreen();
+        if (i === 13) {
+          const keys = ['클리어_사츠키', '클리어_요루', '클리어_사키', '클리어_히로'];
+          const on = !keys.every(k => Number(Flags.get(k)) > 0);
+          keys.forEach(k => Flags.set(k, on ? Math.max(1, Number(Flags.get(k)) || 0) : 0));
+          if (!on) Flags.set('클리어_메구미', 0);
+          UI.toast(on ? 'OC 4명 클리어 기록 켬 — 새 게임 → OC 선택에서 취소' : '클리어 기록 끔');
+        }
       }
     } finally {
       w.close();

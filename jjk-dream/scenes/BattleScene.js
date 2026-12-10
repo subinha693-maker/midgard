@@ -40,6 +40,7 @@ class BattleScene extends Phaser.Scene {
     this.placeAllies();
     this.makeStatus();
     this.weatherG = this.add.graphics().setDepth(500);
+    if (this.battle.clock) this.drawClock(0, this.battle.troop.clock.end || 6);
     this.domainTint = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x000000, 1).setOrigin(0).setDepth(5).setAlpha(0);
     this.cameras.main.flash(300, 255, 255, 255);
     this.refreshAll();
@@ -110,7 +111,7 @@ class BattleScene extends Phaser.Scene {
   }
 
   placeAllies() {
-    const slots = [[650, 300], [715, 355], [660, 410]];
+    const slots = [[650, 300], [715, 355], [660, 410], [730, 250]];
     this.battle.allies.forEach((b, i) => {
       const o = this.objs[b.index + 'a'] = {};
       const info = spriteInfo(b.def.sprite);
@@ -162,9 +163,19 @@ class BattleScene extends Phaser.Scene {
     });
     const heads = [[378, '체력'], [521, '주력'], [618, '집중'], [692, '게이지']];
     for (const [x, s] of heads) makeText(this, x, 446, s, { size: 12, color: '#bfa8c8', origin: [0.5, 0] }).setDepth(202);
+    // 대기 멤버 (교대할 수 있는 사람)
+    this.benchText = makeText(this, 244, 446, '', { size: 12, color: '#9fd8ff' }).setDepth(202);
+    this.refreshBench();
   }
 
-  rowY(i) { return 470 + i * 48; }
+  refreshBench() {
+    const B = this.battle;
+    if (!this.benchText) return;
+    this.benchText.setText(B.bench.length ? `대기 · ${B.bench.map(m => Party.name(m.id).split(' ').pop()).join(', ')}` : '');
+  }
+
+  // 출전 4명이면 줄 간격을 좁힌다
+  rowY(i) { return this.battle.allies.length > 3 ? 466 + i * 37 : 470 + i * 48; }
 
   bar(g, x, y, w, h, v, color, back = 0x2a1a2e) {
     g.fillStyle(back, 1); g.fillRect(x, y, w, h);
@@ -282,9 +293,11 @@ class BattleScene extends Phaser.Scene {
         { key: 'tech', label: '술식', enabled: tech.length > 0 },
       ];
       if (special.length) cmds.push({ key: 'special', label: '흑섬 · 영역', enabled: specialOk, color: specialOk ? '#ffd27a' : undefined });
-      cmds.push({ key: 'guard', label: '방어' }, { key: 'item', label: '도구', enabled: usableItems.length > 0 },
-        { key: 'escape', label: '도주', enabled: B.troop.canEscape !== false });
-      const w = UI.openList({ x: 8, y: 440, w: 216, h: 176, rowH: 25, size: 17, items: cmds, cancel: false, alpha: 1 });
+      cmds.push({ key: 'guard', label: '방어' }, { key: 'item', label: '도구', enabled: usableItems.length > 0 });
+      if (B.canSwap() && b === B.allies[0]) cmds.push({ key: 'swap', label: '교대', color: '#9fd8ff' });
+      cmds.push({ key: 'escape', label: '도주', enabled: B.troop.canEscape !== false });
+      const rowH = cmds.length > 6 ? 21 : 25;
+      const w = UI.openList({ x: 8, y: 440, w: 216, h: 176, rowH, size: cmds.length > 6 ? 16 : 17, items: cmds, cancel: false, alpha: 1 });
       const i = await w.choose();
       w.close();
       const c = cmds[i];
@@ -296,8 +309,28 @@ class BattleScene extends Phaser.Scene {
       else if (c.key === 'guard') act = { kind: 'guard' };
       else if (c.key === 'escape') act = { kind: 'escape' };
       else if (c.key === 'item') act = await this.pickItem(b, usableItems);
+      else if (c.key === 'swap') {
+        if (await this.pickSwap()) {
+          await this.play(B.takeLog());
+          if (!(this.cfg.bench || {}).swapFree) return { kind: 'swapped' };   // 교대에 차례를 쓰는 설정
+        }
+        continue;
+      }
       if (act) return act;
     }
+  }
+
+  // 교대: 내보낼 사람 → 들어올 사람
+  async pickSwap() {
+    const B = this.battle;
+    const outs = B.allies.slice(1);
+    const i = await UI.list({ x: 232, y: 440, w: SCREEN_W - 240, h: 176, rowH: 28, size: 17, title: '교대 — 누구를 뺄까',
+      items: outs.map(a => ({ label: a.name, right: a.alive ? `체력 ${a.hp}/${a.mhp}` : '쓰러짐' })), alpha: 1 });
+    if (i < 0) return false;
+    const j = await UI.list({ x: 232, y: 440, w: SCREEN_W - 240, h: 176, rowH: 28, size: 17, title: '교대 — 누구를 넣을까',
+      items: B.bench.map(m => { const st = Party.stats(m); return { label: Party.name(m.id), right: `체력 ${m.hp}/${st.hp}` }; }), alpha: 1 });
+    if (j < 0) return false;
+    return !!B.swap(outs[i], B.bench[j]);
   }
 
   skillCost(s) {
@@ -313,7 +346,7 @@ class BattleScene extends Phaser.Scene {
     const items = ids.map(id => {
       const s = DATA.skills[id], u = B.usable(b, id);
       const tname = { enemy: '적 하나', enemies: '적 전체', self: '자신', ally: '아군 하나', allies: '아군 전체' }[s.target || 'enemy'];
-      return { label: s.name, right: u.ok ? this.skillCost(s) : u.why, enabled: u.ok,
+      return { label: s.name, right: u.ok ? this.skillCost(s) : u.why, enabled: u.ok || !!u.sealed, color: u.sealed ? '#7d6f80' : undefined,
                desc: `[${s.type} · ${tname}${s.cooldown ? ` · 재사용 대기 ${s.cooldown}턴` : ''}] ${s.desc || ''}` };
     });
     while (true) {
@@ -321,6 +354,14 @@ class BattleScene extends Phaser.Scene {
         helpBox: { x: 232, y: 372, w: SCREEN_W - 240, h: 64 }, alpha: 1 });
       if (i < 0) return null;
       const sid = ids[i];
+      // 봉인된 스킬: 고르면 한 줄만 (data/skills.js 의 sealed)
+      if (DATA.skills[sid].sealed) {
+        const sp = DATA.speakers[Party.name(b.id).split(' ').pop()] || {};
+        const msg = { name: Party.name(b.id).split(' ').pop(), text: fillText(DATA.skills[sid].sealed) };
+        if (sp.portrait && UI.scene.textures.exists('face_' + sp.portrait)) msg.portrait = 'face_' + sp.portrait;
+        await UI.say(msg); UI.msg.hide();
+        continue;
+      }
       const targets = await this.pickTarget(b, DATA.skills[sid]);
       if (targets) return { kind: 'skill', skill: sid, targets };
     }
@@ -409,8 +450,68 @@ class BattleScene extends Phaser.Scene {
       else if (s.k === 'ko') { this.koMotion(s.target); await this.wait(16); }
       else if (s.k === 'weather') this.setWeather(s.id);
       else if (s.k === 'domain') await this.domainFx(s);
+      else if (s.k === 'swap') this.onSwap(s.out, s.into);
+      else if (s.k === 'clock') this.drawClock(s.hour, s.end);
+      else if (s.k === 'reload') await this.reloadFx(s.text);
+      else if (s.k === 'revive') { const o = this.obj(s.target); if (o && o.img) { o.img.setAngle && o.img.setAngle(0); o.img.clearTint && o.img.clearTint(); } hp.set(s.target, s.target.hp); this.refreshAll(hp); }
+      else if (s.k === 'say') { await UI.say({ name: fillText(s.name), text: fillText(s.text) }); UI.msg.hide(); }
+      else if (s.k === 'echo') this.echoFx(s.text);
     }
     this.refreshAll();
+  }
+
+  // 교대한 자리: 이름·도트 바꾸기
+  onSwap(out, into) {
+    const o = this.objs[out.index + 'a'];
+    const r = this.statusRows[out.index];
+    if (r) r.name.setText(into.name.split(' ').pop());
+    if (o) {
+      const info = spriteInfo(into.def.sprite);
+      o.info = info;
+      if (info && o.img.setTexture && this.textures.exists(info.tex)) { o.img.setTexture(info.tex, spriteFrame(info, 'left', 1)); o.img.setAngle(0); o.img.clearTint(); }
+    }
+    this.refreshBench();
+    this.refreshAll();
+  }
+
+  // 시계 (무리의 clock) — 오른쪽 위 문자판, 바늘이 end 에 닿으면 불러오기
+  drawClock(hour, end) {
+    if (!this.clockG) {
+      this.clockG = this.add.graphics().setDepth(540);
+      this.clockT = makeText(this, SCREEN_W - 70, 124, '', { size: 13, color: '#ffd27a', origin: [0.5, 0] }).setDepth(541);
+    }
+    const g = this.clockG, cx = SCREEN_W - 70, cy = 70, r = 44;
+    g.clear();
+    g.fillStyle(0x140a18, 0.85); g.fillCircle(cx, cy, r + 4);
+    g.lineStyle(3, 0xd9b36a, 1); g.strokeCircle(cx, cy, r);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2 - Math.PI / 2;
+      g.lineStyle(i % 3 ? 1 : 2, 0xd9b36a, 1);
+      g.lineBetween(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6), cx + Math.cos(a) * (r - 1), cy + Math.sin(a) * (r - 1));
+    }
+    // 끝 시각 표시
+    const ea = end / 12 * Math.PI * 2 - Math.PI / 2;
+    g.fillStyle(0xff4060, 1); g.fillCircle(cx + Math.cos(ea) * (r - 12), cy + Math.sin(ea) * (r - 12), 4);
+    const a = hour / 12 * Math.PI * 2 - Math.PI / 2;
+    g.lineStyle(3, 0xffffff, 1); g.lineBetween(cx, cy, cx + Math.cos(a) * (r - 10), cy + Math.sin(a) * (r - 10));
+    g.fillStyle(0xffffff, 1); g.fillCircle(cx, cy, 3);
+    this.clockT.setText(`${Math.floor(hour)}시 / ${end}시`);
+  }
+
+  async reloadFx(text) {
+    this.cameras.main.flash(500, 255, 255, 255);
+    const box = this.add.rectangle(SCREEN_W / 2, 230, 420, 70, 0xffffff, 0.92).setDepth(720);
+    const t = makeText(this, SCREEN_W / 2, 230, text, { size: 22, color: '#3a1a2e', origin: [0.5, 0.5] }).setDepth(721);
+    const bar = this.add.rectangle(SCREEN_W / 2 - 180, 254, 0, 6, 0xd65a8c).setOrigin(0, 0.5).setDepth(721);
+    await new Promise(r => this.tweens.add({ targets: bar, width: 360, duration: 900, onComplete: r }));
+    await this.wait(20);
+    box.destroy(); t.destroy(); bar.destroy();
+  }
+
+  // 배경에 흑백 메아리 글 (무리의 hpEvents.echo)
+  echoFx(text) {
+    const t = makeText(this, SCREEN_W / 2, 150 + Math.random() * 120, text, { size: 26, color: '#bbbbbb', origin: [0.5, 0.5] }).setDepth(3).setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 0.35, duration: 800, hold: 2400, yoyo: true, onComplete: () => t.destroy() });
   }
 
   banner(text, color = '#ffffff') {

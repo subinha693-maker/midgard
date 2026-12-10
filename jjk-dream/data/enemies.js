@@ -330,6 +330,101 @@ DATA.enemies = {
     skills: [ { id: "attack", rate: 2 }, { id: "mahoraga_blade", rate: 3 }, { id: "mahoraga_wheel", rate: 1, if: "turn>=2" } ],
   },
 
+
+  // ── 4장 (진 루트) — 칸야가 다시 세운 '배역'들과 메구미 안의 내면 주령 ──
+  // 평온한 날들의 쉬운 서브 (주령은 약하다)
+  calm_wisp: {
+    name: "졸린 주령", grade: "4급",
+    battler: "jellyfish", tint: "#ffe8f0", scale: 1.4, field: "bee",
+    stats: { hp: 900, mp: 20, atk: 70, mat: 60, def: 50, mdf: 50, spd: 90, luk: 20 },
+    exp: 120, yen: 400, drops: [ { item: "painkiller", chance: 0.3 } ],
+    skills: [ { id: "attack", rate: 3 } ],
+  },
+  calm_bat: {
+    name: "한낮의 박쥐 주령", grade: "4급",
+    battler: "bat_demon", tint: "#fff0d8", scale: 1.3, field: "bee",
+    stats: { hp: 700, mp: 10, atk: 85, mat: 30, def: 40, mdf: 40, spd: 120, luk: 20 },
+    exp: 100, yen: 300,
+    skills: [ { id: "attack", rate: 3 }, { id: "triple_bite", rate: 1 } ],
+  },
+  // 메인 ③ 그림자 속 시부야의 길거리 (교차로에 서 있던 사람 그림자들)
+  shade_walker: {
+    name: "그림자 행인", grade: "그림자",
+    battler: "chimera", tint: "#2a2a3a", scale: 1.3, field: "hood_ghost",
+    stats: { hp: 2600, mp: 40, atk: 115, mat: 70, def: 70, mdf: 60, spd: 100, luk: 20 },
+    exp: 420, yen: 900, drops: [ { item: "painkiller", chance: 0.3 } ],
+    skills: [ { id: "attack", rate: 3 }, { id: "shadow_needle", rate: 1 } ],
+  },
+  shade_crow: {
+    name: "검은 비의 까마귀", grade: "그림자",
+    battler: "bat_demon", tint: "#1a1a28", scale: 1.3, field: "bat",
+    stats: { hp: 1800, mp: 20, atk: 120, mat: 40, def: 50, mdf: 50, spd: 140, luk: 30 },
+    exp: 360, yen: 700,
+    skills: [ { id: "attack", rate: 3 }, { id: "triple_bite", rate: 1 } ],
+  },
+  // 메인 ① — 카게 가문의 그림자 (마무리는 사츠키: data/troops.js 의 finisher)
+  kage_shadow: {
+    name: "카게 가문의 그림자", grade: "배역", boss: true,
+    sprite: "kage_shadow", spriteScale: 7,
+    stats: { hp: 6500, mp: 300, atk: 120, mat: 60, def: 60, mdf: 56, spd: 112, luk: 50 },
+    exp: 2000, yen: 3000,
+    skills: [ { id: "attack", rate: 2 }, { id: "shadow_needle", rate: 2 }, { id: "shadow_vanish", rate: 1, if: "turn>=2" },
+              { id: "shadow_order", rate: 2, if: "hp<50%" } ],
+  },
+  // 메인 ① — 빈 액자의 주령
+  frame_curse: {
+    name: "빈 액자의 주령", grade: "배역", boss: true,
+    battler: "fishman", tint: "#8a8090", scale: 1.6,
+    stats: { hp: 8200, mp: 400, atk: 115, mat: 120, def: 64, mdf: 64, spd: 100, luk: 40 },
+    exp: 2400, yen: 3000,
+    skills: [ { id: "frame_crush", rate: 2 }, { id: "rewind_dispel", rate: 2, if: "turn>=2" }, { id: "rewind_self", rate: 1, if: "hp<60%" } ],
+  },
+  // 메인 ① 보스 — 빈 배역 '후시구로 메구미' (색이 바랜 식신 · 당신 대신 · 절반 아래에서 '넌 쉬어')
+  empty_role: {
+    name: "빈 배역 '후시구로 메구미'", grade: "배역", boss: true,
+    sprite: "megumi_shadow", spriteScale: 7,
+    stats: { hp: 11000, mp: 600, atk: 110, mat: 160, def: 70, mdf: 80, spd: 130, luk: 50 },
+    exp: 3600, yen: 5000,
+    skills: [ { id: "faded_dog", rate: 2 }, { id: "faded_nue", rate: 2 }, { id: "instead_of_you", rate: 1, if: "turn>=2" },
+              { id: "rest_now", rate: 9, if: "hp<50% && once" } ],
+  },
+  // 메인 ② 보스 — 연출부의 태엽 주령 (시계: data/troops.js 의 clock)
+  clock_curse: {
+    name: "연출부의 태엽 주령", grade: "무대 장치", boss: true,
+    battler: "jellyfish", tint: "#d9b36a", scale: 2.0,
+    stats: { hp: 16000, mp: 600, atk: 130, mat: 140, def: 95, mdf: 95, spd: 110, luk: 40 },
+    exp: 5000, yen: 8000,
+    skills: [ { id: "gear_crush", rate: 3 }, { id: "chime", rate: 2, if: "turn>=2" } ],
+  },
+  // 메인 ③ 최종전 — 내면 주령 ('사라지고 싶은 마음')
+  inner_curse: {
+    name: "내면 주령", grade: "?", boss: true,
+    sprite: "megumi_shadow", spriteScale: 10,
+    stats: { hp: 18000, mp: 900, atk: 140, mat: 170, def: 90, mdf: 90, spd: 120, luk: 50 },
+    exp: 0, yen: 0,
+    skills: [ { id: "inner_grasp", rate: 2 }, { id: "inner_wave", rate: 2 }, { id: "inner_wheel", rate: 1, if: "turn>=3" } ],
+  },
+  shadow_echo_a: {
+    name: "그림자 · 특급 주령", grade: "메아리",
+    battler: "cerberus", tint: "#3a3a4a", scale: 1.3,
+    stats: { hp: 3200, mp: 100, atk: 120, mat: 80, def: 60, mdf: 50, spd: 105, luk: 30 },
+    exp: 0, yen: 0,
+    skills: [ { id: "attack", rate: 2 }, { id: "curse_bite", rate: 1 } ],
+  },
+  shadow_echo_b: {
+    name: "그림자 · 저주사", grade: "메아리",
+    sprite: "kage_shadow", spriteScale: 5,
+    stats: { hp: 2800, mp: 200, atk: 90, mat: 130, def: 50, mdf: 70, spd: 110, luk: 30 },
+    exp: 0, yen: 0,
+    skills: [ { id: "attack", rate: 1 }, { id: "cu_curse_shot", rate: 2 } ],
+  },
+  inner_curse2: {
+    name: "사라지고 싶은 마음", grade: "?", boss: true,
+    sprite: "megumi_shadow", spriteScale: 7,
+    stats: { hp: 20000, mp: 900, atk: 150, mat: 180, def: 95, mdf: 95, spd: 130, luk: 50 },
+    exp: 0, yen: 0,
+    skills: [ { id: "inner_grasp", rate: 2 }, { id: "inner_wave", rate: 2 }, { id: "sink", rate: 2, if: "turn>=2" } ],
+  },
 };
 
 /* 아직 짝이 없는 맵 도트 (assets/enemies/field/) — 나중에 적·NPC로 쓰기

@@ -2,8 +2,8 @@
 // 칸야가 배역 카드 4장을 내밀고, 하나를 고르면 그 OC로 새 게임을 시작한다.
 // 보이는 글: data/actors/oc.js (name, grade, difficulty, technique, techLine, kanyaLine)
 //            data/script/oc_select.js (칸야의 앞뒤 대사)
+//            data/config 의 ch4Entry (4장 진입: 취소를 눌러 '고르지 않기' — 단계 연출 수치)
 const DIFF_COLOR = { '쉬움': '#8fe3a0', '보통': '#ffd27a', '어려움': '#ff7a8a' };
-const BLACK_CARD = '__black';
 
 class OCSelectScene extends Phaser.Scene {
   constructor() { super('OCSelect'); }
@@ -25,11 +25,10 @@ class OCSelectScene extends Phaser.Scene {
 
   create() {
     const W = SCREEN_W, H = SCREEN_H;
-    this.keys = Object.keys(DATA.oc);
-    // 진 루트 자리: 4명 모두 클리어하면 검은 다섯 번째 칸 (data/config 의 trueRoute) — 지금은 고를 수 없음
-    const tr = DATA.config.trueRoute;
-    if (tr && Cond.test(tr.if)) this.keys.push(BLACK_CARD);
+    // 카드는 secret 이 아닌 배역만 (4장 메구미는 카드가 없다 — 취소를 눌러 '고르지 않을' 때 나타남)
+    this.keys = Object.keys(DATA.oc).filter(k => !DATA.oc[k].secret);
     this.cardW = this.keys.length > 4 ? 148 : 182;
+    this.cancels = 0;          // 이 화면에서 취소를 누른 횟수 (화면을 나가면 처음부터)
     this.cur = 0;
     this.cards = [];
     this.ui = [];
@@ -70,28 +69,7 @@ class OCSelectScene extends Phaser.Scene {
 
   cardX(i) { const n = this.keys.length, w = this.cardW, gap = 12; return (SCREEN_W - (n * w + (n - 1) * gap)) / 2 + i * (w + gap); }
 
-  // 검은 빈칸 (진 루트 자리)
-  makeBlackCard(i) {
-    const w = this.cardW, h = 290;
-    const c = this.add.container(this.cardX(i) + w / 2, 300).setDepth(10);
-    c.setSize(w, h);
-    const bg = this.add.graphics();
-    c.draw = (sel) => {
-      bg.clear();
-      bg.fillStyle(0x000000, 1);
-      bg.fillRoundedRect(-w / 2, -h / 2, w, h, 8);
-      bg.lineStyle(sel ? 3 : 1, sel ? 0x6a6a6a : 0x2a2a2a, 1);
-      bg.strokeRoundedRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 8);
-    };
-    c.add(bg);
-    c.add(makeText(this, 0, -14, '?', { size: 34, color: '#3a3a3a', origin: [0.5, 0.5] }));
-    c.setInteractive();
-    c.on('pointerdown', () => { if (!this.picking) return; if (this.cur === i) this.pick(); else this.select(i); });
-    return c;
-  }
-
   makeCard(i) {
-    if (this.keys[i] === BLACK_CARD) return this.makeBlackCard(i);
     const oc = DATA.oc[this.keys[i]];
     const w = this.cardW, h = 290;
     const c = this.add.container(this.cardX(i) + w / 2, 300).setDepth(10);
@@ -121,6 +99,8 @@ class OCSelectScene extends Phaser.Scene {
     const narrow = w < 170;   // 다섯 칸일 때는 설명 글씨를 줄여 칸 안에 들어가게
     c.add(makeText(this, 0, y0 + 186, oc.techLine || '', { size: narrow ? 12 : 14, wrap: w - (narrow ? 18 : 26), align: 'center', lineSpacing: narrow ? 1 : 3, origin: [0.5, 0], color: '#e6dcea' }));
     c.add(makeText(this, 0, y0 + h - 26, `${DATA.texts.ocCardStart} Lv ${oc.startLevel} · ${oc.weaponType}`, { size: 13, color: s.disabled, origin: [0.5, 0] }));
+    // 이 배역으로 끝까지 본 적이 있으면 작은 표시
+    if (oc.clearFlag && Number(Flags.get(oc.clearFlag)) > 0) c.add(makeText(this, 0, y0 + 12, DATA.texts.ocCardCleared || '✦ 클리어', { size: 12, color: '#ffd27a', origin: [0.5, 0] }));
     c.setInteractive();
     c.on('pointerdown', () => { if (!this.picking) return; if (this.cur === i) this.pick(); else this.select(i); });
     return c;
@@ -144,9 +124,8 @@ class OCSelectScene extends Phaser.Scene {
     this.spot.setPosition(x, 440);
     this.lightCone(x);
     const oc = DATA.oc[this.keys[i]];
-    const tr = DATA.config.trueRoute || {};
-    if (this.bubble) this.bubble.setText(oc ? (oc.kanyaLine || '') : (tr.bubble || ''));
-    if (this.detail) this.detail.setText(oc ? this.describe(oc) : (tr.detail || ''));
+    if (this.bubble) this.bubble.setText(oc ? (oc.kanyaLine || '') : '');
+    if (this.detail) this.detail.setText(oc ? this.describe(oc) : '');
   }
 
   lightCone(x) {
@@ -208,6 +187,8 @@ class OCSelectScene extends Phaser.Scene {
   stopPick() { this.picking = false; UI.pop(this.node); }
 
   async back() {
+    const E = DATA.config.ch4Entry;
+    if (E && Cond.test(E.if) && DATA.oc[E.oc]) return this.secretStage();
     if (this.embedded) { UI.buzz(); return; }   // 대사 장면 안에서는 꼭 골라야 함
     this.stopPick();
     this.cleanup();
@@ -215,18 +196,172 @@ class OCSelectScene extends Phaser.Scene {
     this.time.delayedCall(320, () => this.scene.start('Title'));
   }
 
-  async pick() {
-    if (!this.picking) return;
+  // ═════════ 고르지 않기 (4장 진입) ═════════
+  // 대사 장면은 지금 재생 중인 오프닝 안에서 이어 붙여 재생한다 (ScriptPlayer.play 는 겹쳐 쓸 수 없음)
+  async line(id) {
+    if (!ScriptPlayer.has(id)) return;
+    await ScriptPlayer.exec(DATA.script[id], { stop: false, scene: id });
+    UI.msg.hide();
+  }
+
+  showUI(on) { [this.detail, this.help, this.bubble, this.tail].forEach(o => o && o.setVisible(on)); }
+
+  async secretStage() {
+    const E = DATA.config.ch4Entry;
     this.stopPick();
-    // 검은 칸: 아직 고를 수 없음
-    if (this.keys[this.cur] === BLACK_CARD) {
-      this.detail.setVisible(false); this.help.setVisible(false); this.bubble.setVisible(false); this.tail.setVisible(false);
-      await UI.say({ name: '???', text: fillText((DATA.config.trueRoute || {}).lockedLine || '……') });
-      UI.msg.hide();
-      this.detail.setVisible(true); this.help.setVisible(true); this.bubble.setVisible(true); this.tail.setVisible(true);
+    this.cancels++;
+    // 4장을 끝낸 뒤: 칸야 목소리 없이 바로 실루엣 → 메구미 한 줄 → 바로 고를 수 있음
+    if (Cond.test(E.afterClearIf)) {
+      this.showUI(false);
+      await this.dim(E.dim[1]);
+      await this.rise(false);
+      await this.line('oc_select_return');
+      return this.waitSecret(true);
+    }
+    if (this.cancels === 1) {
+      this.showUI(false);
+      await this.dim(E.dim[0]);
+      await this.line('oc_select_cancel1');
+      this.showUI(true);
       this.waitPick();
       return;
     }
+    if (this.cancels === 2) {
+      this.showUI(false);
+      await this.line('oc_select_cancel2');
+      await this.dim(E.dim[1]);
+      await this.portraitsOff();
+      await this.line('oc_select_cancel2_after');
+      // 이제 무엇을 눌러도 다음 단계로
+      this.node = { handleKey: () => { UI.pop(this.node); this.secretStage(); } };
+      UI.push(this.node);
+      this.picking = true;
+      return;
+    }
+    // 3회 (또는 2회 뒤 아무 키): 그림자가 모이고 실루엣이 일어선다
+    if (this.secretShown) return;
+    this.secretShown = true;
+    await this.rise(true);
+    await this.line('oc_select_cancel3');
+    this.waitSecret(false);
+  }
+
+  dim(alpha) {
+    if (!this.dimRect) this.dimRect = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x000000, 1).setOrigin(0).setDepth(15).setAlpha(0);
+    return new Promise(r => this.tweens.add({ targets: this.dimRect, alpha, duration: 500, onComplete: r }));
+  }
+
+  // 초상화가 오른쪽부터 하나씩 꺼지고 그림자만 남는다
+  async portraitsOff() {
+    const E = DATA.config.ch4Entry;
+    if (this.cone) this.cone.destroy();
+    this.spot.setVisible(false);
+    this.shadows = [];
+    for (let i = this.cards.length - 1; i >= 0; i--) {
+      const c = this.cards[i];
+      if (c.sprite && c.info) {
+        // 캔버스 렌더러는 틴트가 안 먹으므로 미리 까맣게 칠한 그림(이름_shadow)을 우선 쓴다
+        const si = spriteInfo(c.info.tex.replace(/^chr_/, '') + '_shadow') || c.info;
+        const sh = this.add.sprite(c.x, c.y - 145 + 128, si.tex, spriteFrame(si, 'down', 1)).setOrigin(0.5, 1)
+          .setScale(c.sprite.scaleX).setTintFill(0x000000).setAlpha(0).setDepth(16);
+        this.shadows.push(sh);
+        this.tweens.add({ targets: sh, alpha: E.shadowAlpha, duration: 400 });
+      }
+      this.tweens.add({ targets: c, alpha: 0, duration: 380 });
+      await UI.wait(Math.round(E.offInterval * 60 / 1000));
+    }
+    await UI.wait(20);
+  }
+
+  // 실루엣이 일어서고 이름이 한 자씩 새겨진다 (gather: 그림자가 모이는 연출부터)
+  async rise(gather) {
+    const E = DATA.config.ch4Entry, cx = SCREEN_W / 2, cy = 330;
+    const ms = n => Math.round(n * 60 / 1000);
+    if (this.cone) this.cone.destroy();
+    this.spot.setVisible(false);
+    if (gather) {
+      (this.shadows || []).forEach(sh => this.tweens.add({ targets: sh, x: cx, y: cy, scale: 0.2, alpha: 0.8, duration: E.gatherTime, ease: 'Quad.in' }));
+      await UI.wait(ms(E.gatherTime) + 6);
+      (this.shadows || []).forEach(sh => sh.destroy());
+      this.cameras.main.flash(200, 0, 0, 0);
+    } else {
+      this.cards.forEach(c => this.tweens.add({ targets: c, alpha: 0.18, duration: 400 }));
+    }
+    const oc = DATA.oc[E.oc], info = spriteInfo(oc.sprite + '_shadow') || spriteInfo(oc.sprite);
+    this.silhouette = this.add.sprite(cx, cy, info ? info.tex : '__WHITE', info ? spriteFrame(info, 'down', 1) : 0)
+      .setOrigin(0.5, 1).setScale(info ? 120 / info.frame : 1, 0.01).setTintFill(0x000000).setDepth(17);
+    this.silhouette.info = info;
+    const glow = this.add.ellipse(cx, cy, 160, 40, 0x6a5aa0, 0.25).setDepth(16);
+    await new Promise(r => this.tweens.add({ targets: this.silhouette, scaleY: info ? 120 / info.frame : 1, duration: E.riseTime, ease: 'Back.out', onComplete: r }));
+    this.silGlow = glow;
+    // 이름 칸
+    const s = winStyle();
+    this.nameWin = new Win(UI.scene, cx - 150, 362, 300, 50, { depth: 300 });
+    this.nameText = makeText(UI.scene, cx, 387, '', { size: 24, color: s.nameColor, origin: [0.5, 0.5] }).setDepth(301);
+    this.ui.push(this.nameWin, this.nameText);
+    for (const ch of [...E.name]) {
+      this.nameText.setText(this.nameText.text + ch);
+      if (ch !== ' ') this.cameras.main.shake(60, 0.002);
+      await UI.wait(ms(E.engraveInterval));
+    }
+    // 이제 실루엣 위에 옅은 색이 돌아온다
+    this.tweens.add({ targets: this.silhouette, alpha: 0.92, duration: 400 });
+  }
+
+  // 실루엣을 고를 수 있는 상태. returning: 4장을 끝낸 뒤라 취소하면 카드로 돌아감
+  waitSecret(returning) {
+    const E = DATA.config.ch4Entry;
+    const s = winStyle();
+    this.secretHelp = makeText(UI.scene, SCREEN_W / 2, 594, returning ? E.helpReturn : E.help, { size: 14, color: s.disabled, origin: [0.5, 0] }).setDepth(300);
+    this.ui.push(this.secretHelp);
+    this.picking = true;
+    this.node = {
+      handleKey: (k) => {
+        if (k === 'ok') { UI.pop(this.node); this.picking = false; this.startSecret(); }
+        else if (k === 'cancel') {
+          if (!returning) { UI.buzz(); return; }
+          UI.pop(this.node); this.picking = false;
+          this.clearSecret();
+          if (!this.embedded && this.cancels >= 2) { this.back2Title(); return; }
+          this.showUI(true);
+          this.waitPick();
+        }
+      },
+    };
+    UI.push(this.node);
+  }
+
+  clearSecret() {
+    [this.silhouette, this.silGlow, this.nameWin, this.nameText, this.secretHelp].forEach(o => o && o.destroy());
+    this.silhouette = null;
+    this.cards.forEach(c => c.setAlpha(1));
+    if (this.dimRect) this.dimRect.setAlpha(0);
+    this.spot.setVisible(true);
+    this.select(this.cur);
+  }
+
+  back2Title() {
+    this.cleanup();
+    this.cameras.main.fadeOut(300);
+    this.time.delayedCall(320, () => this.scene.start('Title'));
+  }
+
+  async startSecret() {
+    const E = DATA.config.ch4Entry;
+    if (this.silhouette && this.silhouette.info) {
+      // 그림자 그림에서 원래 그림으로 바꿔 색이 돌아오게 한다
+      const real = spriteInfo(DATA.oc[E.oc].sprite);
+      if (real) this.silhouette.setTexture(real.tex, spriteFrame(real, 'down', 1)).setScale(120 / real.frame);
+      this.silhouette.clearTint();
+    }
+    this.cameras.main.flash(300, 255, 255, 255);
+    await UI.wait(30);
+    return this.begin(E.oc);
+  }
+
+  async pick() {
+    if (!this.picking) return;
+    this.stopPick();
     this.detail.setVisible(false); this.help.setVisible(false);
     const ok = await UI.confirm(DATA.texts.ocConfirm);
     UI.msg.hide();
@@ -236,14 +371,17 @@ class OCSelectScene extends Phaser.Scene {
     // 고르지 않은 카드는 칸야 쪽으로 걷히고, 고른 카드는 가운데로
     this.cards.forEach((c, k) => {
       if (k === this.cur) this.tweens.add({ targets: c, x: SCREEN_W / 2, y: 280, scale: 1.12, duration: 500, ease: 'Quad.inOut' });
-      else if (this.keys[k] === BLACK_CARD) this.tweens.add({ targets: c, alpha: 0, duration: 300 });
       else this.tweens.add({ targets: c, x: this.kanya.x + 40, y: 110, scale: 0.2, alpha: 0, angle: -25, duration: 400, delay: k * 60 });
     });
     if (this.cone) this.cone.destroy();
     this.spot.setPosition(SCREEN_W / 2, 440);
     this.bubble.setVisible(false); this.tail.setVisible(false);
     await UI.wait(36);
+    return this.begin(key);
+  }
 
+  // 고른 배역으로 새 게임
+  async begin(key) {
     Game.newGame(key);   // 파티 1번 = 고른 OC (시작 레벨·시작 스킬 적용), 변수 '선택OC' = 번호
     if (this.embedded) {
       this.cleanup();
@@ -251,6 +389,16 @@ class OCSelectScene extends Phaser.Scene {
       await UI.wait(32);
       this.scene.stop();
       if (this.onDone) this.onDone(key);
+      return;
+    }
+    // 시작 장면이 따로 있는 배역 (4장 메구미: ch4_opening) — 그 장면이 맵을 연다
+    const start = DATA.oc[key].startScene;
+    if (start && ScriptPlayer.has(start)) {
+      this.cleanup();
+      this.cameras.main.fadeOut(400);
+      await UI.wait(26);
+      this.scene.stop();
+      ScriptPlayer.play(start);
       return;
     }
     if (ScriptPlayer.has('oc_select_done')) await ScriptPlayer.play('oc_select_done');

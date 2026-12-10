@@ -49,6 +49,7 @@ class Battler {
     this.flags = {};
     this.muonStacks = 0;
     this.shikuStore = 0;
+    this.statMult = {};          // 전투 기믹이 거는 능력치 배율 (시계 주령의 방어 깎기 등)
   }
 
   get isAlly() { return this.side === 'ally'; }
@@ -65,6 +66,7 @@ class Battler {
   stat(k) {
     let v = this.base()[k] || 0;
     for (const d of this.defs()) if (d.stats && d.stats[k]) v *= d.stats[k];
+    if (this.statMult[k]) v *= this.statMult[k];
     return v;
   }
   sum(field) { return this.defs().reduce((a, d) => a + (d[field] || 0), 0); }
@@ -107,7 +109,21 @@ class Battle {
     this.rounds = 0;              // 모두가 한 번씩 행동하면 1라운드
     this.roundActed = new Set();
 
-    this.allies = Game.state.party.map((m, i) => new Battler(this, 'ally', i, m));
+    // 출전 멤버와 대기 멤버 (battleConfig.bench) — 파티가 3명 이하면 지금까지와 같다
+    const party = Game.state.party.slice();
+    const bc = cfg.bench || {};
+    const max = Math.max(3, bc.activeMax || 3);
+    let rest = party.slice(1);
+    // 단계별 교대(mode "phase"): 무리의 benchShift 만큼 1번 뒤 멤버를 돌려서 출전
+    if (bc.mode === 'phase' && this.troop.benchShift && rest.length > max - 1) {
+      const n = this.troop.benchShift % rest.length;
+      rest = rest.slice(n).concat(rest.slice(0, n));
+    }
+    const active = [party[0]].concat(rest.slice(0, max - 1)).filter(Boolean);
+    this.bench = rest.slice(max - 1);
+    this.allies = active.map((m, i) => new Battler(this, 'ally', i, m));
+    this.start = this.allies.map(b => ({ b, hp: b.hp, mp: b.mp }));   // 시계 주령의 '불러오기' 때 되돌릴 값
+    this.firedEvents = new Set();
     const ids = (this.troop.enemies || []).filter(id => {
       if (!DATA.enemies[id]) { Loader.warn(`적 "${id}" 가 data/enemies.js 에 없습니다`); return false; }
       return true;
@@ -125,6 +141,7 @@ class Battle {
     const adv = cfg.advantage || { gauge: 50 };
     if (opt.advantage === 'ally') for (const b of this.allies) b.gauge = Math.min(cfg.gauge.max, b.gauge + adv.gauge);
     if (opt.advantage === 'enemy') for (const b of this.enemies) b.gauge = Math.min(cfg.gauge.max, b.gauge + adv.gauge);
+    this.clockInit();
   }
 
   // 버티기/지는 전투의 턴 세기 — 무리의 countBy: "round"(기본) | "leader" | "enemy"
@@ -136,8 +153,18 @@ class Battle {
   }
 
   // 무리의 grantSkills: 이 전투에서만 생기는 스킬 [{ who: OCid, id: 스킬ID, fromRound: N }]
+  //   who: "leader" = 파티 1번 / enemyHpBelow: 적(살아 있는 첫 적) 체력이 그 % 아래일 때부터
   grantedSkills(b) {
-    return (this.troop.grantSkills || []).filter(g => g.who === b.id && this.rounds >= (g.fromRound || 0)).map(g => g.id);
+    return (this.troop.grantSkills || []).filter(g => this.grantOpen(g, b)).map(g => g.id);
+  }
+  grantOpen(g, b) {
+    if (!(g.who === b.id || (g.who === 'leader' && b === this.allies[0]))) return false;
+    if (this.rounds < (g.fromRound || 0)) return false;
+    if (g.enemyHpBelow !== undefined) {
+      const e = this.enemies.find(x => x.alive);
+      if (!e || e.hp > e.mhp * g.enemyHpBelow / 100) return false;
+    }
+    return true;
   }
 
   all() { return this.allies.concat(this.enemies); }
@@ -204,6 +231,7 @@ class Battle {
     const s = DATA.skills[sid];
     if (!s) return { ok: false, why: '없는 스킬' };
     if (s.type === '패시브') return { ok: false, why: '패시브' };
+    if (s.sealed) return { ok: false, why: '봉인', sealed: true };   // 목록에는 보이지만 쓰지 않음 (고르면 한 줄)
     if (sid !== 'attack' && !b.skillIds().includes(sid)) return { ok: false, why: '모르는 스킬' };
     const c = s.cost || {};
     const dom = this.cfg.domain || {};
@@ -242,7 +270,8 @@ class Battle {
     for (const s of b.states.slice()) {
       const d = b.stateDef(s);
       if (!d.dotPct || !b.alive) continue;
-      const dmg = Math.max(1, Math.round(b.mhp * d.dotPct / 100));
+      let dmg = Math.max(1, Math.round(b.mhp * d.dotPct / 100));
+      if (this.finisherLocked(b, null, null) && b.hp - dmg < 1) dmg = Math.max(0, b.hp - 1);
       b.hp = Math.max(0, b.hp - dmg);
       this.push({ k: 'dmg', target: b, value: dmg, text: d.name, hp: b.hp });
       if (!b.alive) { this.ko(b); return { skip: true }; }
@@ -281,7 +310,9 @@ class Battle {
         const a = this.allies.find(x => x.id === g.who && x.alive);
         if (a && DATA.skills[g.id]) this.push({ k: 'banner', text: g.text || `${a.name} — 「${DATA.skills[g.id].name}」 을(를) 쓸 수 있다` });
       }
+      this.tickClock();
     }
+    this.checkEvents();
     // 상태 지속 줄이기 (자기 행동 중에 건 것은 이번엔 줄지 않음)
     const expired = [];
     b.states = b.states.filter(s => {
@@ -417,6 +448,7 @@ class Battle {
     const s = DATA.skills[sid];
     const cfg = this.cfg;
     if (!s) { Loader.warn(`스킬 "${sid}" 가 data/skills.js 에 없습니다`); return; }
+    this.curSkill = sid;
     // 대가
     const c = s.cost || {};
     if (c.mp === 'all') b.mp = 0; else b.mp = Math.max(0, b.mp - (c.mp || 0));
@@ -485,6 +517,8 @@ class Battle {
         this.push({ k: 'dmg', target: t, value: v, heal: true, hp: t.hp });
       }
       if (s.cleanse) for (const st of t.states.slice()) if (t.stateDef(st).bad) this.removeState(t, st.id);
+      // dispel: 좋은 상태(영역전개 제외)를 지운다 — 4장 '되감아'
+      if (s.dispel && t.alive) for (const st of t.states.slice()) if (!t.stateDef(st).bad && !st.id.startsWith('domain_')) this.removeState(t, st.id);
       for (const e of s.states || []) {
         if ((e.to || 'target') !== 'target' || !t.alive) continue;
         if (Math.random() < (e.chance ?? 1)) this.addState(t, e.id, e.turns);
@@ -508,6 +542,8 @@ class Battle {
     // 이벤트 스킬: 쓰면 변수를 켜고(setFlag) 전투를 이긴 것으로 끝냄(endBattle)
     if (s.setFlag) Flags.set(s.setFlag, true);
     if (s.endBattle) { this.survived = true; this.result = 1; }
+    this.curSkill = null;
+    this.checkEvents();
   }
 
   // 한 번 때리기 → 준 피해 (빗나가면 0)
@@ -537,7 +573,7 @@ class Battle {
     dmg *= this.adaptRate(t, s);
     dmg = Math.max(cfg.min, Math.round(dmg));
     for (const d of t.defs()) if (d.damageRate) dmg = Math.max(cfg.min, Math.round(dmg * d.damageRate));
-    const dealt = this.applyDamage(a, t, dmg, { crit, kokusen: s.type === '흑섬' });
+    const dealt = this.applyDamage(a, t, dmg, { crit, kokusen: s.type === '흑섬', skill: this.curSkill });
     if (crit && dealt > 0) {
       const p = a.passive('onCritFocus');
       if (p) { a.focus = Math.min(this.cfg.focus.max, a.focus + p.onCritFocus); this.push({ k: 'state', target: a, text: `미학 · 집중 +${p.onCritFocus}`, color: '#ffd27a' }); }
@@ -581,6 +617,11 @@ class Battle {
       this.addState(t, p.lowHpState || 'rewind');
       return 0;
     }
+    // 마무리 고정: 정해진 사람(기술)이 아니면 체력 1에서 멈춘다
+    if (t.hp - dmg < 1 && this.finisherLocked(t, a, info.skill)) {
+      dmg = Math.max(0, t.hp - 1);
+      if (!this.finisherHinted) { this.finisherHinted = true; this.push({ k: 'banner', text: this.troop.finisher.hint || '마지막 일격을 기다리고 있다…' }); }
+    }
     t.hp = Math.max(0, t.hp - dmg);
     this.push({ k: 'dmg', target: t, value: dmg, crit: info.crit, kokusen: info.kokusen, text: info.text, hp: t.hp });
     if (t.alive) t.focus = Math.min(this.cfg.focus.max, t.focus + this.cfg.focus.onDamaged);
@@ -612,6 +653,19 @@ class Battle {
     const shortGuard = s => !s.heal && !s.cleanse && (s.states || []).length > 0 && (s.states || []).every(e => DATA.states[e.id] && DATA.states[e.id].until === 'nextTurn' && !DATA.states[e.id].bad);
     const bonus = id => (prefer.includes(id) ? 1000 : 0);
     const friends = this.friends(b);
+    // 0) 잠듦·가라앉음처럼 동료가 풀어 줘야 하는 상태(rescue)가 걸린 아군 → rescue 스킬로 먼저 구한다
+    const stuck = friends.find(x => x !== b && x.defs().some(d => d.rescue));
+    if (stuck) {
+      const id = ids.find(id => sk(id).rescue);
+      if (id) return { kind: 'skill', skill: id, targets: [stuck] };
+    }
+    // 0) 마무리 고정 전투: 내가 마무리할 사람이고 적이 버티고 있으면 그 기술로
+    const fin = this.troop.finisher;
+    if (fin && (fin.who === b.id || (fin.who === 'leader' && b === this.allies[0]))) {
+      const e = this.foes(b).find(x => x.hp <= 1 || x.hp <= x.mhp * (fin.readyPct ?? 0) / 100);
+      const fid = fin.skill || null;
+      if (e && (!fid || ids.includes(fid))) return { kind: 'skill', skill: fid || 'attack', targets: [e] };
+    }
     const hurt = friends.filter(x => x.hp / x.mhp <= A.healBelow).sort((x, y) => x.hp / x.mhp - y.hp / y.mhp);
     // 1) 회복·보호
     if (hurt.length && style !== 'attack' || hurt.length && style === 'attack' && hurt[0] === b) {
@@ -685,6 +739,7 @@ class Battle {
     if (s.target === 'ally') targets = [cand.slice().sort((x, y) => x.hp / x.mhp - y.hp / y.mhp)[0]];
     else if (s.target === 'enemies' || s.target === 'allies') targets = cand;
     else if (s.target === 'self') targets = [b];
+    else if (s.targetLeader && cand.includes(this.allies[0])) targets = [this.allies[0]];   // 파티 1번만 노리는 기술
     else targets = [cand[Math.floor(Math.random() * cand.length)]];
     return { kind: 'skill', skill: sid, targets };
   }
@@ -693,6 +748,107 @@ class Battle {
     const others = this.alive().filter(x => x !== b);
     if (!others.length) return null;
     return { kind: 'skill', skill: 'attack', targets: [others[Math.floor(Math.random() * others.length)]] };
+  }
+
+  // ═════════ 마무리 고정 (무리의 finisher: { who, skill, hint, enemy }) ═════════
+  //  who: 마지막 일격을 넣을 캐릭터 id ("leader" = 파티 1번) / skill: 그 기술만 (없으면 아무 공격)
+  //  enemy: 고정할 적 id (없으면 모든 적) — 마무리할 사람이 쓰러졌거나 없으면 고정이 풀린다 (진행이 막히지 않게)
+  finisherLocked(t, a, sid) {
+    const f = this.troop.finisher;
+    if (!f || !t || t.isAlly) return false;
+    if (f.enemy && f.enemy !== t.id) return false;
+    const whoB = f.who === 'leader' ? this.allies[0] : f.who ? this.allies.find(x => x.id === f.who) : null;
+    if (f.who && (!whoB || !whoB.alive)) return false;
+    // 그 기술을 쓸 수 있는 사람이 없으면(모름·기력 부족) 잠그지 않는다 — 막혀서 끝나지 않는 전투 방지
+    const need = ((DATA.skills[f.skill] || {}).cost || {}).mp || 0;
+    if (f.skill && !this.allies.some(x => x.alive && x.skillIds().includes(f.skill) && x.mp >= need)) return false;
+    const okWho = !f.who || a === whoB;
+    const okSkill = !f.skill || sid === f.skill;
+    return !(okWho && okSkill);
+  }
+
+  // ═════════ 교대 (battleConfig.bench.mode "turn") ═════════
+  // 출전 중인 아군 out(파티 1번 제외)과 대기 멤버 m 을 바꾼다
+  canSwap() { const bc = this.cfg.bench || {}; return bc.mode === 'turn' && this.bench.length > 0 && this.troop.noSwap !== true; }
+  swap(out, m) {
+    const i = this.allies.indexOf(out);
+    if (i <= 0 || !this.bench.includes(m)) return null;
+    const keep = out.member;
+    keep.hp = out.alive ? out.hp : (this.cfg.afterBattle.reviveHp || 1);
+    keep.mp = out.mp;
+    const nb = new Battler(this, 'ally', out.index, m);
+    nb.gauge = out.alive ? out.gauge : 0;
+    this.allies[i] = nb;
+    this.bench[this.bench.indexOf(m)] = keep;
+    const st = this.start.find(x => x.b === out);
+    if (st) Object.assign(st, { b: nb, hp: nb.hp, mp: nb.mp });
+    if (this.roundActed.has(out)) { this.roundActed.delete(out); this.roundActed.add(nb); }
+    this.push({ k: 'swap', out, into: nb });
+    this.push({ k: 'banner', text: `교대 — ${out.name} → ${nb.name}` });
+    return nb;
+  }
+
+  // ═════════ 시계 (무리의 clock) — 바늘이 끝에 닿으면 '불러오기': 아군은 처음 상태로, 적 체력은 그대로 ═════════
+  //  clock: { end: 6, perRound: 1, speedPerLoop: 0.25, maxPerRound: 2, defPerLoop: 0.06, minDef: 0.5,
+  //           loopVar: "반복_횟수", weakState: "…", weakIf: "조건", text: "불러오는 중이에요~" }
+  clockInit() {
+    const c = this.troop.clock;
+    if (!c) return;
+    this.clock = { hour: 0, reloads: 0 };
+    this.clockApply();
+    if (c.weakState && Cond.test(c.weakIf)) for (const e of this.enemies) this.addState(e, c.weakState, 999);
+    this.takeLog();
+    this.push({ k: 'clock', hour: 0, end: c.end || 6 });
+  }
+  clockLoops() { const c = this.troop.clock; return (Number(Flags.get(c.loopVar || '반복_횟수')) || 0) + this.clock.reloads; }
+  clockSpeed() { const c = this.troop.clock; return Math.min(c.maxPerRound || 3, (c.perRound || 1) + (c.speedPerLoop || 0) * this.clockLoops()); }
+  clockApply() {
+    const c = this.troop.clock;
+    const m = Math.max(c.minDef ?? 0.5, 1 - (c.defPerLoop || 0) * this.clockLoops());
+    for (const e of this.enemies) { e.statMult.def = m; e.statMult.mdf = m; }
+  }
+  tickClock() {
+    const c = this.troop.clock;
+    if (!c || !this.clock || this.result) return;
+    this.clock.hour = Math.min(c.end || 6, this.clock.hour + this.clockSpeed());
+    this.push({ k: 'clock', hour: this.clock.hour, end: c.end || 6 });
+    if (this.clock.hour < (c.end || 6)) return;
+    // 불러오기
+    this.clock.reloads++;
+    this.clock.hour = 0;
+    this.push({ k: 'reload', text: c.text || '불러오는 중이에요~' });
+    for (const st of this.start) {
+      const b = st.b;
+      b.hp = st.hp; b.mp = st.mp; b.focus = 0; b.states = []; b.cooldowns = {}; b.gauge = 0;
+      this.push({ k: 'revive', target: b });
+    }
+    this.weather = null; this.push({ k: 'weather', id: null });
+    if (this.domainOwner && this.domainOwner.isAlly) { this.domainOwner.domain = null; this.domainOwner = null; this.push({ k: 'domain', on: false }); }
+    this.clockApply();
+    if (c.weakState) for (const e of this.enemies) if (e.alive && !e.has(c.weakState)) this.addState(e, c.weakState, 999);
+    this.push({ k: 'clock', hour: 0, end: c.end || 6 });
+    this.push({ k: 'msg', text: c.after || '처음으로 돌아왔다. …적의 상처는 그대로다.' });
+  }
+
+  // ═════════ 체력 이벤트 (무리의 hpEvents: [{ below: 30, say, name, text, state: { to, id, turns }, echo }]) ═════════
+  //  적(살아 있는 첫 적) 체력이 below% 아래로 내려가면 한 번
+  checkEvents() {
+    const list = this.troop.hpEvents;
+    if (!list) return;
+    const e = this.enemies.find(x => x.alive) || this.enemies[0];
+    if (!e) return;
+    list.forEach((ev, i) => {
+      if (this.firedEvents.has(i) || e.hp > e.mhp * ev.below / 100) return;
+      this.firedEvents.add(i);
+      if (ev.echo) this.push({ k: 'echo', text: ev.echo });
+      if (ev.text) this.push({ k: 'say', name: ev.name || '', text: ev.text });
+      if (ev.banner) this.push({ k: 'banner', text: ev.banner });
+      if (ev.state) {
+        const to = ev.state.to || 'leader';
+        const list2 = to === 'leader' ? [this.allies[0]] : to === 'allies' ? this.friends(this.allies[0]) : to === 'enemy' ? [e] : [];
+        for (const x of list2) if (x && x.alive) this.addState(x, ev.state.id, ev.state.turns);
+      }
+    });
   }
 
   // ═════════ 끝났는지 ═════════

@@ -16,7 +16,9 @@ const Game = {
       playtime: 0,
     };
     const oc = DATA.oc[ocKey];
-    Flags.set('선택OC', oc.id);   // 1 사츠키, 2 요루, 3 사키, 4 히로 (data/actors/oc.js 의 id)
+    Flags.set('선택OC', oc.id);   // 1 사츠키, 2 요루, 3 사키, 4 히로, 5 메구미 (data/actors/oc.js 의 id)
+    // OC 의 startFlags: 그 배역으로 시작할 때 미리 켜 둘 변수 (4장 메구미: 장 4 등)
+    for (const [k, v] of Object.entries(oc.startFlags || {})) Flags.set(k, v);
   },
 
   // 지금 고른 OC 정보
@@ -104,10 +106,19 @@ const Party = {
     return out.sort((a, b) => a[0] - b[0]);
   },
 
+  // 배운 스킬 + 대사 장면의 { learn: "스킬ID" } 로 따로 익힌 것 (m.extra — 없는 옛 세이브도 그대로 읽힘)
   skills(m) {
     const d = this.def(m.id);
-    if (d.skills) return d.skills.slice();
-    return this.learnList(m.id).filter(([lv]) => m.level >= lv).map(([, id]) => id);
+    const base = d.skills ? d.skills.slice() : this.learnList(m.id).filter(([lv]) => m.level >= lv).map(([, id]) => id);
+    for (const id of m.extra || []) if (!base.includes(id)) base.push(id);
+    return base;
+  },
+
+  // 파티 최대 인원: data/config 의 partyMax, partyMaxIf 중 조건이 맞는 첫 것이 우선 (4장: 5명)
+  max() {
+    const cfg = DATA.config;
+    const hit = (cfg.partyMaxIf || []).find(x => Cond.test(x.if));
+    return hit ? hit.max : cfg.partyMax;
   },
 
   find(id) { return Game.state ? Game.state.party.find(m => m.id === id) : null; },
@@ -115,7 +126,7 @@ const Party = {
 
   join(id) {
     if (this.has(id)) return false;
-    if (Game.state.party.length >= DATA.config.partyMax) { UI.toast(DATA.texts.partyFull); return false; }
+    if (Game.state.party.length >= this.max()) { UI.toast(DATA.texts.partyFull); return false; }
     const m = this.makeMember(id);
     if (!m) return false;
     Game.state.party.push(m);

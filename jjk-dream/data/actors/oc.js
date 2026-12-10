@@ -9,6 +9,8 @@
    · kanyaLine : OC 선택 화면에서 이 배역을 가리킬 때 칸야가 하는 말 (임시 대사)
    · id : 변수 '선택OC' 에 들어가는 번호 → 대사에서 if: "선택OC == 2" 처럼 씀
    · clearFlag : 클리어 횟수를 세는 영구 변수 이름 (data/flags.js)
+   · secret : true 면 OC 선택 화면에 카드가 없다 (4장 메구미 — 취소를 눌러 '고르지 않을' 때 나타남, data/config 의 ch4Entry)
+   · startScene : 고르면 오프닝 대신 바로 이어지는 장면 / startFlags : 새 게임 때 미리 켜 둘 변수
    ───────────────────────────────────────── */
 DATA.oc = {
   satsuki: {
@@ -69,5 +71,24 @@ DATA.oc = {
       def: [22, 330, 1.0],  mdf: [16, 240, 1.0], spd: [18, 220, 1.0], luk: [14, 180, 1.0],
     },
     startEquip: { weapon: "sword_old", armor: "uniform_tokyo", accessory: null },
+  },
+
+  // ── 4장 (진 루트) — 배역이 아닌 사람. 선택 화면에 카드가 없고, 취소를 눌러 아무것도 고르지 않으면 나타난다 ──
+  //  게스트 megumi(1~3장의 동기 메구미)와 겹치지 않게 megumi_true. 대사 이름은 둘 다 "메구미"
+  megumi_true: {
+    id: 5, name: "후시구로 메구미", sprite: "megumi", secret: true,
+    gender: "남", age: 15, affiliation: "도쿄 고전 1학년",
+    grade: "2급", difficulty: "—", weaponType: "식신", role: "식신술사",
+    technique: "십종영법", techLine: "그림자를 매개로 열 가지 식신을 부른다.",
+    kanyaLine: "", startLevel: 30, clearFlag: "클리어_메구미",
+    startScene: "ch4_opening",
+    // 장 4, 메인진행 9 (1~3장 메인 9개를 지난 셈) → 4장 메인 ①②③ = order 10~12
+    startFlags: { 장: 4, 메인진행: 9 },
+    desc: "십종영법의 식신술사.\n식신으로 받치고, 동료와 함께 끝낸다.",
+    growth: {
+      hp: [320, 4000, 1.0], mp: [90, 900, 1.0], atk: [20, 300, 1.0], mat: [30, 400, 1.0],
+      def: [14, 220, 1.0],  mdf: [16, 230, 1.0], spd: [30, 330, 0.95], luk: [16, 200, 1.0],
+    },
+    startEquip: { weapon: null, armor: "uniform_tokyo", accessory: null },
   },
 };
