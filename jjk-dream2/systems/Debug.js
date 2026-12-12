@@ -43,10 +43,14 @@ const Debug = {
     for (const [sid, st] of Object.entries(DATA.stages)) for (const j of st.debugJumps || []) jumps.push(Object.assign({ stageId: sid }, j));
     const i = await UI.menu(jumps.map(j => ({ text: j.label, right: j.scene || '' })), { title: '장면 바로 가기', cancel: true, w: 520, depth: 89 });
     if (i < 0) return false;
-    const j = jumps[i];
+    return this.go(jumps[i]);
+  },
+  // 바로 가기 하나 실행 (같은 스테이지·같은 맵이면 그 자리에서, 아니면 스테이지를 새로 엶)
+  go(j) {
     if (!Game.state) Game.newGame();
-    if (window.Stage && Stage.ready && Stage.stageId === j.stageId && !j.restart) this.runJump(j);
-    else StoryScene.toStage(j.stageId, { fresh: true, debugJump: j });
+    const sameMap = !j.map || (window.Stage && Stage.mapId === j.map);
+    if (window.Stage && Stage.ready && Stage.stageId === j.stageId && !j.restart && sameMap) this.runJump(j);
+    else StoryScene.toStage(j.stageId, { fresh: true, debugJump: j, mapId: j.map });
     return true;
   },
   // 스테이지 안에서: 플래그 → 적 상태 → 레케 자리 → 장면
@@ -59,8 +63,14 @@ const Debug = {
     if (j.enemies) Object.entries(j.enemies).forEach(([id, st]) => s.setEnemyState(id, st));
     if (j.actors) Object.entries(j.actors).forEach(([id, d]) => { s.warpActor(id, d.at, d.dir); if (d.pose) s.poseActor(id, d.pose); if (d.hide) s.showActor(id, false); if (d.show) s.showActor(id, true); });
     if (j.hud) UI.hudStage(j.hud);
+    else if (j.hud === undefined && !j.scene && s.stageDef.hud) UI.hudStage(s.stageDef.hud);
     if (j.cooldown !== undefined) Cooldown.remain = j.cooldown;
+    if (j.run && Game.run) Object.assign(Game.run, JSON.parse(JSON.stringify(j.run)));
+    if (j.room) s.gotoRoom(j.room);
     if (j.at) s.warpActor('reke', j.at, j.dir);
+    if (j.room || j.at) s.afterMapEnter();
+    if (j.dream) s.setDream(j.dream);
+    if (j.breath) s.setBreath(true);
     s.camTo('reke');
     s.cameras.main.centerOn(s.reke.px, s.reke.py);
     if (j.checkpoint) s.saveCheckpoint(j.checkpoint, { quiet: true });

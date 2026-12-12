@@ -42,8 +42,22 @@ const Save = {
   migrate(d) {
     if (!d || !d.state) return null;
     let v = d.state.version || 1;
-    // 예: if (v === 1) { d.state.새값 = 기본값; v = 2; }
+    // 1 → 2: 스테이지가 여러 맵으로 나뉨. 예전 체크포인트에는 맵 이름과 새 기록 칸이 없음 → 채워 넣음
+    if (v === 1) {
+      d.state.items = d.state.items || {};
+      d.state.bestRank = d.state.bestRank || {};
+      d.state.cleared = d.state.cleared || {};
+      const fix = cp => {
+        if (!cp) return;
+        if (!cp.mapId && DATA.stages[cp.stageId]) cp.mapId = DATA.stages[cp.stageId].map;
+        if (cp.run) Object.assign(cp.run, Object.assign({ maps: {}, timers: [], fired: {}, doors: {}, roomSeen: {}, scatters: 0, alertAll: null }, cp.run));
+        if (cp.state) cp.state.version = 2;
+      };
+      fix(d.checkpoint); if (d.checkpoint) fix(d.checkpoint.start);
+      v = 2;
+    }
     d.state.version = v;
+    if (d.header) d.header.version = v;
     return d;
   },
 

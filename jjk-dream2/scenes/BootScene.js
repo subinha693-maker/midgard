@@ -8,6 +8,9 @@ class BootScene extends Phaser.Scene {
     for (const [k, d] of Object.entries(A.characters || {})) this.load.spritesheet('chr_' + k, d.file, { frameWidth: d.frame || 32, frameHeight: d.frameH || d.frame || 32 });
     for (const [k, d] of Object.entries(A.faces || {})) this.load.spritesheet('face_' + k, d.file, { frameWidth: d.frame || 96, frameHeight: d.frame || 96 });
     for (const [k, f] of Object.entries(A.battlers || {})) this.load.image('bt_' + k, f);
+    // 스테이지 2·3 주령 그림 (필드: 이름 그대로 / 전투: bt_이름) · 꿈 조각 그림 (frag_이름)
+    for (const [k, f] of Object.entries(A.creatures || {})) this.load.image(k, f);
+    for (const [k, f] of Object.entries(A.fragments || {})) this.load.image('frag_' + k, f);
   }
   create() {
     // 더하기 섞기로 쓸 둥근 불빛 (색마다)
@@ -31,6 +34,8 @@ class BootScene extends Phaser.Scene {
       x.fillStyle = d.color || 'rgba(0,0,0,0.7)'; x.fillRect(0, 0, w, h);
       ct.refresh();
     }
+    // 주령 그림 (대체 그림, systems/Art.js)
+    Art.makeTextures(this);
     // 자동차 (도형)
     const g = this.make.graphics({ add: false });
     g.fillStyle(0x050508, 1).fillRoundedRect(0, 8, 92, 40, 8);

@@ -18,5 +18,18 @@ DATA.actors = {
     '하가': { name: '하가', color: '#d8ffc8' },
     '이지치': { name: '이지치', color: '#cfe0ff' },
     '???': { name: '???', color: '#ffb0c8' },
+    // 스테이지 2·3·엔딩
+    '경비원A': { name: '경비원 A', color: '#c8d8ff' },
+    '경비원B': { name: '경비원 B', color: '#d8e8c8' },
+    '경비원': { name: '경비원', color: '#c8d8ff' },
+    '무전': { name: '무전', color: '#9fe8b0' },
+    '몽유 환자': { name: '몽유 환자', color: '#c0c8e0' },
+    '간호사': { name: '간호사', color: '#ffd8e8' },
+    '마이코': { name: '마이코', color: '#ffc8a8' },
+    '수습반 직원': { name: '수습반 직원', color: '#d8d8d8' },
+    '후미': { name: '후미', color: '#f0d8b0' },
+    '겐사이': { name: '겐사이', color: '#d8c8a8' },
+    '이에이리': { name: '이에이리', color: '#e0c8f0' },
+    '메구미': { name: '메구미', color: '#a8c8ff' },
   },
 };

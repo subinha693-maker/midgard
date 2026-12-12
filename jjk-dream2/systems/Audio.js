@@ -116,6 +116,21 @@ const Audio = {
     slash(c, o) { this.noise(c, o, { d: 0.35, v: 0.35, freq: 2500, q: 0.5 }); this.tone(c, o, { f: 1200, f2: 200, d: 0.35, type: 'sawtooth', v: 0.08 }); },
     squelch(c, o) { this.noise(c, o, { d: 0.4, v: 0.3, freq: 250, q: 4 }); this.tone(c, o, { f: 90, f2: 140, d: 0.4, type: 'sine', v: 0.2 }); },
     heal(c, o) { [523, 659, 784].forEach((f, i) => this.tone(c, o, { f, t: i * 0.06, d: 0.3, type: 'sine', v: 0.15 })); },
+    // ── 스테이지 2·3 ──
+    dreamstep(c, o) { this.noise(c, o, { d: 0.08, v: 0.18, freq: 500 }); this.tone(c, o, { f: 1568, d: 0.25, type: 'sine', v: 0.06 }); },
+    scream(c, o) { this.tone(c, o, { f: 900, f2: 1400, d: 0.7, type: 'sawtooth', v: 0.09 }); this.tone(c, o, { f: 1300, f2: 700, t: 0.3, d: 0.6, type: 'sawtooth', v: 0.07 }); },
+    door(c, o) { this.noise(c, o, { d: 0.25, v: 0.2, freq: 600, q: 2 }); this.tone(c, o, { f: 140, f2: 90, d: 0.2, type: 'square', v: 0.06 }); },
+    moan(c, o) { this.tone(c, o, { f: 180, f2: 320, d: 0.9, type: 'triangle', v: 0.14 }); this.noise(c, o, { d: 0.6, v: 0.08, freq: 800 }); },
+    rustle(c, o) { for (let i = 0; i < 3; i++) this.noise(c, o, { t: i * 0.12, d: 0.15, v: 0.08, freq: 2000, q: 0.6 }); },
+    unravel(c, o) { for (let i = 0; i < 12; i++) this.tone(c, o, { f: 2400 - i * 150, t: i * 0.05, d: 0.12, type: 'triangle', v: 0.05 }); this.noise(c, o, { d: 0.9, v: 0.15, freq: 3000, type: 'highpass' }); },
+    shatter(c, o) { for (let i = 0; i < 8; i++) this.tone(c, o, { f: 2000 + Math.random() * 2500, t: i * 0.03, d: 0.25, type: 'triangle', v: 0.07 }); this.noise(c, o, { d: 0.4, v: 0.2, freq: 5000, type: 'highpass' }); },
+    radio(c, o) { this.noise(c, o, { d: 0.35, v: 0.15, freq: 2500, q: 0.4 }); this.tone(c, o, { f: 1000, t: 0.35, d: 0.08, type: 'square', v: 0.05 }); },
+    laugh(c, o) { [0, 0.18, 0.34].forEach((t, i) => this.tone(c, o, { f: 760 - i * 40, f2: 640 - i * 40, t, d: 0.14, type: 'sine', v: 0.06 })); },
+    // 오르골 한 소절 — 이번엔 끊기지 않음 (대본 2-5)
+    orgel_full(c, o) {
+      const notes = [1046, 1318, 1568, 2093, 1568, 1318, 1175, 1568, 1318, 1046];
+      notes.forEach((f, i) => { this.tone(c, o, { f, t: i * 0.32, d: 1.1, type: 'sine', v: 0.12 }); this.tone(c, o, { f: f * 2, t: i * 0.32, d: 0.3, type: 'sine', v: 0.03 }); });
+    },
     // 오르골 한 소절 — 마지막 음이 울리다 뚝 끊긴다 (대본 0)
     orgel(c, o) {
       const notes = [1046, 1318, 1568, 2093, 1568, 1318, 1175, 1568];
@@ -137,6 +152,15 @@ const Audio = {
       const dr = c.createOscillator(); dr.type = 'sine'; dr.frequency.value = 55;
       const dg = c.createGain(); dg.gain.value = 0.04; dr.connect(dg); dg.connect(o); dr.start();
       return { stop() { s.stop(); dr.stop(); } };
+    },
+    // 병동·꿈: 낮은 울림 위로 가끔 높은 오르골 음
+    ward(c, o) {
+      const dr = c.createOscillator(); dr.type = 'sine'; dr.frequency.value = 62;
+      const dg = c.createGain(); dg.gain.value = 0.05; dr.connect(dg); dg.connect(o); dr.start();
+      let alive = true, i = 0;
+      const ping = () => { if (!alive) return; const f = [1568, 1318, 2093, 1175][i++ % 4]; Audio.tone(c, o, { f, d: 1.6, type: 'sine', v: 0.025 }); setTimeout(ping, 2600 + Math.random() * 2400); };
+      setTimeout(ping, 1500);
+      return { stop() { alive = false; dr.stop(); } };
     },
     // 전투: 낮은 맥박
     battle(c, o) {

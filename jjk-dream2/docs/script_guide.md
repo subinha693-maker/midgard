@@ -1,6 +1,6 @@
 # 대사(스크립트) 작성 안내 — 청춘주술록 2
 
-대사 파일은 `data/script/` 안에 있습니다. (지금은 `ch1_s1.js` 하나)
+대사 파일은 `data/script/` 안에 있습니다. (`ch1_s1.js` 스테이지 1 · `ch1_s2.js` 스테이지 2 · `ch1_s3.js` 스테이지 3 · `ch1_end.js` 1장 엔딩)
 파일 하나에 장면 여러 개를 이렇게 적습니다.
 
 ```js
@@ -118,6 +118,83 @@ DATA.script.장면ID = [
 
 ---
 
+## 8. 스테이지 2·3 에서 새로 생긴 동작
+
+| 동작 | 예 | 설명 |
+|---|---|---|
+| `mapGo` | `{ mapGo: 'stage2_stairs', at: [4, 14], dir: 'up' }` | 같은 스테이지의 다른 맵(층)으로. 맵마다 적·이벤트 상태는 기억됨. 앞뒤에 `fade` 를 붙이면 자연스러움 |
+| `objective` | `{ objective: '탈출' }` | 오른쪽 위 목표 글을 바꾸고 「목표 변경」 알림. `notice: false` 면 알림 없음 |
+| `timer` | `{ timer: 'shift', sec: 'shiftChangeSec', label: '교대', script: 'ch1_s2_shift_end' }` | 화면 위 카운트다운. `sec` 는 초(숫자) 또는 `config.js` 의 이름. 0 이 되면 `script`. `{ timer: 'shift', stop: true }` 로 멈춤 |
+| `clock` | `{ clock: '02:03' }` | 게임 안 시계를 맞춤 (스테이지 2) |
+| `alertAll` | `{ alertAll: '경계 — 병동 전체' }` | 맵 전체 경계: 모든 적의 시야가 넓어지고 게이지가 빨리 참. `false` 로 끔 |
+| `edgeWave` | `{ edgeWave: true }` | 화면 가장자리가 꿈처럼 일렁임 (탈출 장면). `false` 로 끔 |
+| `dreamTiles` | `{ dreamTiles: 'grow', from: [11, 8], n: 0 }` | 꿈 칸(카펫 무늬, 발소리가 커짐). `'grow'` 한 점에서 번짐 / `'blink'` 몇 칸만 깜빡 / `'all'` 전부 / `'off'` 끔 |
+| `walkers` | `{ walkers: 'home' }` | 몽유 환자 전부 병실로 돌아감. `near: 3` 이면 레케 둘레 3칸만 |
+| `hideBody` | `{ hideBody: true }` | 방금 기절시킨 사람을 가까운 그림자 칸으로 옮김 (끌기 튜토리얼용) |
+| `detect` | `{ detect: 'mushokki' }` | 그 적에게 들킨 것으로 처리 (그 적의 `onDetect` → 없으면 전투/표적 도주) |
+| `overlay` | `{ overlay: 'carousel', area: [6,6,11,6], time: 90 }` | 현실 위에 꿈 풍경 겹치기. `area: [x, y, 가로, 세로]` (칸). `state`: `idle` `spin`(돌기) `burst`(전구 터짐) `empty`(아무도 없음). `{ overlay: false }` 로 닫음 |
+| `unravel` | `{ unravel: 'mushokki' }` | 적이 실밥 풀리듯 터지는 연출 |
+| `shards` | `{ shards: true }` | 빛 조각이 쏟아지는 연출 |
+| `fragment` | `{ fragment: 'classroom', state: 'look', text: '…', time: 110 }` | 꿈 조각 한 장을 크게 보여 줌. 종류: `carousel` `funeral` `shinjuku` `classroom`. `{ fragment: false }` 닫기, `{ fragment: 'classroom', shatter: true }` 깨지며 닫기. 그림 파일은 `assets.js` 의 `fragments` |
+| `breathWave` | `{ breathWave: true }` | 노인의 숨소리 파형(화면 아래)을 켬. `'calm'` 잠잠함부터 다시, `false` 끔 |
+| `room` | `{ room: 'tatami' }` | 바뀌는 집에서 그 방 입구로 |
+| `giveItem` / `takeItem` | `{ giveItem: 'ribbon' }` | 도구 주기·빼기 (`skills.js` 의 `DATA.items`) |
+| `chapterEnd` | `{ chapterEnd: true, lines: ['청춘주술록 2', '1장 — 잠든 사람들, 끝.'], next: '2장 — 증인' }` | 장 끝 화면 → 「다음 장 준비 중」 → 타이틀. 플래그 `1장_클리어` 를 켬 (`flag:` 로 다른 이름) |
+| `decor` | `{ decor: 'ribbon_c', state: 'fly' }` | 장식 상태. `hide` `show`, 리본은 `fly`(날아가 사라짐) |
+
+### 조건에 새로 쓸 수 있는 것
+- `맵:stage2_hospital_1f` — 레케가 지금 그 맵에 있으면 참 (시간표 장면처럼 어느 맵에서든 불리는 장면에서 "그 맵에 있을 때만" 대사를 넣을 때)
+- `적:guardA == 1` — 적 상태 (0 살아 있음 · 1 기절 · 2 죽음)
+- 글자를 비교할 때는 따옴표: `처단방식 == "유암귀"`
+
+### 결과 화면에서 쓰는 값 (`stages.js` 의 `rank`·`resultRows`)
+`발각` `단서` `단서전체` `체술` `구조`(512호) `분신`(흩뜨린 횟수) `처단방식`(`"유암귀"` / `"전투"`) `잠든사람무사`
+
+---
+
+## 맵 데이터 (스테이지 2·3 에서 늘어난 것)
+
+### 맵 전체
+| 이름 | 예 | 설명 |
+|---|---|---|
+| `schedule` | `[{ id: 'shift', at: '02:00', script: '…' }]` | 게임 안 시각이 되면 장면 (스테이지 전체에 걸 때는 `stages.js` 의 `schedule`) |
+| `dream` | `[[1, 7, 38, 9]]` | 꿈 칸이 될 수 있는 곳. `dreamMode: 'blink'`, `dreamBlink: 4`(한 번에 몇 칸) |
+| `rooms` | `{ tatami: { area, entry, dir, name, onFirst } }` | 한 맵 안의 방. 카메라가 방 안만 비춤. `onFirst` 처음 들어갈 때 장면 |
+| `doors` | `[{ id: 'school_A', at: [3, 2], hint: true }]` | 확인 키로 여는 문. `hint` 문은 `doorHintIf` 조건일 때 옅게 빛남 |
+| `doorGraph` | `{ school_A: ['carousel', 'funeral'] }` | 문 → 방. 배열이면 그 문을 여는 횟수마다 다음 방 (마지막 것은 계속). `{ map, at, dir, script }` 이면 다른 맵으로 |
+| `breath` | `true` | 노인의 숨소리를 쓰는 맵 |
+
+### 적 (`data/enemies.js` 또는 맵의 `enemies` 항목, 맵 쪽이 우선)
+| 이름 | 설명 |
+|---|---|
+| `if` / `goneIf` | 조건이 맞아야 나타남 / 조건이 맞으면 사라짐 (교대 경비원) |
+| `civilian` | 일반인. 유암귀 불가, 다치게 하면 `failOnCivilianHarm` 스테이지는 실패 |
+| `sleepwalker` | 몽유 환자. 시야 없음, `hear`(듣는 범위 칸) 안에서 뛰면 비명 → `stages.js` 의 `onScream`. `talk: ['…']` 혼잣말 |
+| `noBody` / `noDrag` / `noTakedown` / `noYuanki` | 체술로 쓰러뜨릴 수 없음 / 끌 수 없음 / 체술 불가 / 유암귀 불가 |
+| `visionIf` | 이 조건일 때만 시야가 있음 (간호사가 깼을 때) |
+| `ride: '적ID'` | 그 적 등에 매달려 같이 움직임 (512호 주령) |
+| `linkGroup` | 같은 그룹은 의심을 나눔. 시야 끝이 붉은 실로 이어져 보임 |
+| `zone: { w, h }` | 시야 대신 움직이는 감지 구역 (하늘의 손 그림자) |
+| `smoke: { r }` | 둘레 r 칸을 그림자 칸으로 (향 연기) |
+| `breathLink` | `'body'` 노인이 비명 지를 때만 눈뜸 / `'clone'` 뒤척임·비명 때 눈뜸 |
+| `ceiling` | 천장에 매달린 높이(px). `yuankiFrom: [[x,y], …]` 유암귀를 쓸 수 있는 칸 |
+| `takedownable` + `scatter` | 주령이지만 체술이 통하고, 쓰러지지 않고 흩어졌다가 `config.cloneScatterSec` 뒤 다시 모임 |
+| `noBattle` | 들켜도 전투에 끼지 않음 |
+
+### 인물 (`actors`)
+- `block: true` 레케가 지나갈 수 없음 / `onBump: [ … ]` 레케가 부딪히면 그 동작들 (노인의 비명)
+- `pose: 'lie'` 누운 모습, `hidden: true` 처음엔 안 보임 (`show` 로 보이기)
+
+### 장식 (`decor`)
+`futon`(이불) `board`(칠판, text) `portraits`(영정 n개) `photo` `cranes`(종이학 n개) `drawing`(크레파스 그림) `bonsai` `plate`(문패, text) `sign`(글자 판: text bg color w) `lamp_post`(가로등) `store`(편의점 불빛, text w) `ribbon`(빨간 리본)
+
+### 전투 무리 (`data/troops.js`)
+- `protect: { name, hp, def }` 지켜야 할 사람. HP 0 이면 실패 (몽식귀 보스전의 겐사이)
+- `enemies: [{ enemy, cycle: 1 }]` 같은 적 여럿의 행동 순서를 어긋나게
+- 적 행동(`enemies.js` battle.actions): `status: 'drowsy'`(졸음) `all: true`(전체 공격, 지킬 사람에게도) `heal` `scream` `interrupt`(간파로 끊을 수 있음, `cancelText`) `prepare` `escape`
+
+---
+
 ## 장면이 불리는 곳 (맵·스테이지 데이터)
 
 - **스테이지 시작** — `stages.js` 의 `intro`.
@@ -130,8 +207,12 @@ DATA.script.장면ID = [
   - `onTakedown` 체술 성공
   - `onTakedownFail` 정면 체술 실패
   - `onKill` 유암귀로 처단
+- **방** — 맵 `rooms` 의 `onFirst`, 문 `doorGraph` 의 `script`.
+- **인물** — 맵 `actors` 의 `onBump`.
 - **stages.js**
-  - `onTargetFlee` 표적이 도망칠 때
+  - `onTargetFlee` 표적이 도망칠 때 (스테이지 3 은 몽식귀 보스전)
+  - `onScream` 몽유 환자가 비명 지를 때
+  - `schedule` 게임 안 시각이 되면 (`[{ id, at: '02:00', script }]`)
   - `hooks.gaugeHalf` 지정한 적의 게이지가 처음 50 을 넘을 때 (`@hook` 이 그 적)
 - **전투 안내** — `troops.js` 의 `tutorial` / `events`: `[{ when, text }]`.
   - `when` 은 `start`, `turn:2`(레케 두 번째 차례), `prepare`(적이 큰 기술 준비), `kanpa`(간파 사용), `hpHalf`(적 HP 절반), `win`.

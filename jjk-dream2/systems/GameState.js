@@ -1,6 +1,6 @@
 // 게임 상태: 세이브에 들어가는 모든 것.
 //  version: 세이브 구조가 바뀌면 올리고 Save.migrate 에 변환 코드를 넣는다.
-const GAME_VERSION = 1;
+const GAME_VERSION = 2;   // 2: 여러 맵 스테이지 (체크포인트에 mapId, 기록에 maps·시계·타이머)
 
 const Game = {
   state: null,   // 세이브에 들어가는 값
@@ -58,7 +58,22 @@ const Game = {
       civilianHurt: false,
       cooldown: 0,
       stageName: st ? st.name : stageId,
+      maps: {},                              // 다른 층(맵)에 두고 온 모습 { mapId: { enemies, actors, decor, ext } }
+      timers: [],                            // 화면 구석 카운트다운 [{ id, label, remain(게임 안 초), script }]
+      fired: {},                             // 이미 일어난 시간표 이벤트
+      doors: {}, roomSeen: {},               // 방이 바뀌는 문: 문마다 연 횟수 / 들어가 본 방
+      scatters: 0,                           // 분신을 체술로 흩뜨린 횟수
+      alertAll: null,                        // 맵 전체 경계 문구 (「경계 — 병동 전체」)
     };
+  },
+  // 일반인(지켜야 할 사람)이 다침 → 스테이지에 failOnCivilianHarm 이 있으면 즉시 실패
+  harmCivilian(force) {
+    if (this.run) this.run.civilianHurt = true;
+    const st = this.run && DATA.stages[this.run.stageId];
+    if ((force || (st && st.failOnCivilianHarm)) && window.Stage && Stage.ready) {
+      if (Script.running) Script.stopThen(() => Stage.fail('civilian'));
+      else Stage.fail('civilian');
+    }
   },
   runElapsed() { return this.run ? this.run.elapsedMs + (Date.now() - this.run.startMs) : 0; },
   // 체크포인트에 넣기 전에 시간을 확정

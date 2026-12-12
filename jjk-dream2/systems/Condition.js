@@ -3,6 +3,7 @@
 //  이름 앞에 붙이는 특별한 말:
 //    단서:haga_note     → 그 단서를 가졌으면 참     아이템:potion → 가진 개수
 //    적:henchman        → 그 적의 상태 (0 살아 있음, 1 기절, 2 쓰러짐)
+//    맵:stage2_hospital_1f → 지금 그 맵에 있으면 참
 //  결과 화면의 평가 기준(data/stages.js rank)에서는 발각·단서·체술 같은 이름도 씀
 const Cond = {
   cache: {},
@@ -26,6 +27,7 @@ const Cond = {
     if (name.startsWith('단서:')) return Game.hasClue(name.slice(3));
     if (name.startsWith('아이템:')) return Game.itemCount(name.slice(4));
     if (name.startsWith('적:')) return Stealth.enemyStateNum(name.slice(2));
+    if (name.startsWith('맵:')) return !!(window.Stage && Stage.ready !== undefined && Stage.mapId === name.slice(2));
     return Flags.get(name);
   },
   // 이름표를 잠깐 붙여서 시험

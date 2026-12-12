@@ -8,4 +8,5 @@ DATA.skills = {
 };
 DATA.items = {
   potion: { name: '회복약', heal: 120, desc: 'HP 를 120 회복한다.' },
+  ribbon: { name: '빨간 리본', story: true, desc: '507호에서 떼어 낸 리본. 이지치에게 맡겼다가 돌려받았다.' },
 };

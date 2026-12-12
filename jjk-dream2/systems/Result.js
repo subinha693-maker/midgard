@@ -1,6 +1,8 @@
 // 스테이지 결과와 평가 (랭크).
 //  기준은 data/stages.js 의 스테이지별 rank 표: [{ rank: "S", if: "발각 == 0 && ..." }, ...] 위에서부터 맞는 첫 것.
 //  조건식에 쓸 수 있는 이름: 발각, 강제발각, 체술, 사람적, 단서, 단서전체, 일반인무사(참/거짓), 시간(초)
+//    + 스테이지 2·3: 구조(512호, 참/거짓), 분신(흩뜨린 횟수), 처단방식("유암귀" / "전투" / ""), 잠든사람무사(참/거짓)
+//  결과 화면 줄은 스테이지 데이터의 resultRows 로 정함 (없으면 스테이지 1 과 같은 줄)
 const Result = {
   // 지금 기록으로 결과표 만들기
   compute() {
@@ -12,10 +14,39 @@ const Result = {
     const ctx = {
       발각: r.detections, 강제발각: r.forced, 체술: r.takedowns, 사람적: humans,
       단서: got.length, 단서전체: clueTotal, 일반인무사: !r.civilianHurt, 시간: Math.floor(Game.runElapsed() / 1000),
+      구조: !!Flags.get('s2_512_구조'), 분신: r.scatters || 0, 잠든사람무사: !r.civilianHurt,
+      처단방식: Object.values(r.killed)[0] || '',
     };
     const rank = ((st.rank || []).find(x => Cond.testWith(x.if, ctx)) || { rank: 'C' }).rank;
     const kills = Object.entries(r.killed).map(([id, how]) => `${(DATA.enemies[id] || DATA.enemies[(st.targets || {})[id]] || {}).name || st.targetName || id} (${how})`);
     return { st, ctx, rank, kills, got };
+  },
+
+  // 결과 화면 줄 [[이름, 값], …]. resultRows: [{ label, show }] — show 는 아래 이름 중 하나이거나 { ox: "조건식" } / { text: "글 {발각}" }
+  //  이름: kills(처단) detect(발각) takedown(체술 처리 / 사람적) takedownFew(체술, 적을수록 좋음) clues civilian time
+  rows(res, ms) {
+    const c = res.ctx, st = res.st, run = Game.run || {};
+    const forced = run.forced ? ` (강제 ${run.forced}회는 평가에서 뺌)` : '';
+    const preset = {
+      kills: () => res.kills.length ? res.kills.join(', ') : '—',
+      detect: () => `${c.발각}${forced}`,
+      takedown: () => `${c.체술} / ${c.사람적}`,
+      takedownFew: () => `${c.체술}  (일반인 — 적을수록 좋음)`,
+      clues: () => `${res.got.map(id => (DATA.clues[id] || {}).name || id).join(', ') || '없음'} (${c.단서} / ${c.단서전체})`,
+      civilian: () => c.일반인무사 ? '무사' : '피해 있음',
+      time: () => Result.fmtTime(ms),
+    };
+    const def = st.resultRows || [
+      { label: '처단', show: 'kills' }, { label: '발각 횟수', show: 'detect' }, { label: '체술 처리', show: 'takedown' },
+      { label: '단서', show: 'clues' }, { label: '일반인', show: 'civilian' }, { label: '소요 시간', show: 'time' },
+    ];
+    return def.map(d => {
+      const v = d.show;
+      if (typeof v === 'string') return [d.label, preset[v] ? preset[v]() : v];
+      if (v && v.ox) return [d.label, (Cond.testWith(v.ox, c) ? 'O' : 'X') + (v.note ? `   ${v.note}` : '')];
+      if (v && v.text) return [d.label, String(v.text).replace(/\{([^}]+)\}/g, (_, n) => n in c ? c[n] : Flags.get(n))];
+      return [d.label, ''];
+    });
   },
 
   // 스테이지를 끝냄: 최고 랭크·클리어 기록, 자동 저장 (대사 { stageEnd: true })

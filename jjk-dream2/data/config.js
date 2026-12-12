@@ -35,12 +35,36 @@ DATA.config = {
   yuankiThreadSec: 0.4,       // 연출: 붉은 실
   yuankiCutinSec: 0.75,       // 연출: 컷인
 
+  // ── 스테이지 2·3 (일반인·몽유 환자·꿈) ──
+  dragSpeedRate: 0.4,         // 기절한 사람을 끌고 걸을 때 속도 배율
+  shiftChangeSec: 180,        // 경비 교대 시간 (게임 안 초) — 「교대 03:00」
+  escapeLimitSec: 120,        // 탈출 구간: 이 시간이 지나면 복도가 막힘 (게임 안 초)
+  walkerHearRadius: 2,        // 몽유 환자의 "듣는 범위" 기본 반지름 (칸)
+  walkerSpeed: 0.55,          // 몽유 환자 걸음 (칸/초)
+  walkerGatherSpeed: 0.75,    // 탈출 구간에서 507호 쪽으로 모일 때
+  walkerFreezeSec: 12,        // 전투가 끝난 뒤 그 주변 환자가 멈춰 있는 시간 (실제 초)
+  screamRushRadius: 9,        // 비명이 나면 이 칸 수 안의 악몽 주령이 몰려와 전투
+  dreamFootstepRadius: 4,     // 꿈 칸에서 그냥 걸으면 발소리 반경 (칸)
+  dreamGrowSec: 2.2,          // 탈출 구간: 이 초마다 꿈 칸이 한 칸씩 늘어남 (실제 초)
+  alertGaugeRate: 1.5,        // 맵 전체 경계 중 게이지가 차는 배율
+  alertVisionPlus: 1,         // 맵 전체 경계 중 시야 거리 덤 (칸)
+  alertSpeedRate: 1.4,        // 맵 전체 경계 중 순찰 속도 배율
+  civilianHarmRadius: 0,      // 전투가 시작될 때 이 칸 수 안의 일반인이 휘말림 → 실패 (0 = 끔)
+  drowsyRate: 0.6,            // [졸음] 중 레케의 행동 게이지 속도 배율
+  drowsyTurns: 3,             // [졸음] 지속 (레케 차례 수)
+  linkThread: true,           // 시야를 나누는 주령끼리 붉은 실 표시
+  doorHint: true,             // 다다미방 단서를 다 보면 정답 문에 옅은 빛
+  breathCycleSec: 12,         // 노인 숨소리 한 바퀴 (초, 조금씩 불규칙)
+  breathJitter: 0.25,         // 불규칙한 정도 (0 ~ 0.5)
+  breathPhases: { calm: 0.55, toss: 0.25, scream: 0.2 },   // 한 바퀴 안의 비율: 잠잠함 / 뒤척임 / 비명
+  cloneScatterSec: 10,        // 분신을 체술로 흩뜨리면 다시 모이기까지 (실제 초)
+
   // ── 화면 ──
   nightDark: 0.38,            // 밤의 어둠 (0~1)
   shadowAlpha: 0.34,          // 그림자 칸을 더 어둡게
   flickerSec: 3.2,            // 형광등 깜빡임 주기 (초)
   flickerOffSec: 0.9,         // 그중 꺼져 있는 시간 (초) — 꺼지면 그 칸이 그림자
-  lightColors: ['#9fd8ff', '#ffd59a', '#ff6a8a', '#e8f0ff'],
+  lightColors: ['#9fd8ff', '#ffd59a', '#ff6a8a', '#e8f0ff', '#5aff9a', '#ffb070', '#c8a0ff'],
 
   // ── 전투 ──
   battle: {

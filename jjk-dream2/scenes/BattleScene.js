@@ -18,7 +18,9 @@ class BattleScene extends Phaser.Scene {
 
     // 레케
     const R = DATA.actors.reke;
-    this.reke = { id: 'reke', name: R.name, hp: Math.max(1, Game.state.hp), max: R.hp, atk: R.atk, def: R.def, agi: R.agi, evade: R.evade || 0.05, buff: 0, gauge: B.startGauge * Math.random() + B.rekeHeadStart };
+    this.reke = { id: 'reke', name: R.name, hp: Math.max(1, Game.state.hp), max: R.hp, atk: R.atk, def: R.def, agi: R.agi, evade: R.evade || 0.05, buff: 0, drowsy: 0, gauge: B.startGauge * Math.random() + B.rekeHeadStart };
+    // 지켜야 하는 사람 (troops 의 protect: { name, hp, def }) — HP 가 0 이 되면 실패
+    this.protect = troop.protect ? { name: troop.protect.name, hp: troop.protect.hp, max: troop.protect.hp, def: troop.protect.def || 0 } : null;
     this.party = [this.reke];
 
     // 적
@@ -29,7 +31,7 @@ class BattleScene extends Phaser.Scene {
       if (!def || !def.battle) { Loader.warn(`전투 적 "${x.enemy}" 의 battle 값이 data/enemies.js 에 없습니다`); return null; }
       const b = def.battle;
       const f = { id: x.fieldId || x.enemy, kind: x.enemy, def, b, name: def.name, hp: b.hp, max: b.hp, atk: b.atk, def_: b.def, agi: b.agi,
-        gauge: Math.random() * B.startGauge, prepared: null, reveal: 0, cycle: 0, alive: true, acts: 0 };
+        gauge: Math.random() * B.startGauge, prepared: null, reveal: 0, cycle: x.cycle || 0, alive: true, acts: 0, prepDmg: 0 };
       f.next = this.chooseAction(f);
       const x0 = SCREEN_W / 2 + (i - (n - 1) / 2) * Math.min(200, 520 / Math.max(1, n));
       f.x = x0; f.y = b.y || 214;
@@ -47,6 +49,12 @@ class BattleScene extends Phaser.Scene {
     txt(this, 100, SCREEN_H - 88, this.reke.name, 15, '#ffd7d7');
     this.hpT = txt(this, 100, SCREEN_H - 66, '', 13, '#fff');
     this.barG = this.add.graphics();
+    if (this.protect) {
+      const pg = this.add.graphics();
+      drawWindow(pg, SCREEN_W - 248, SCREEN_H - 66, 240, 58, 0.92);
+      txt(this, SCREEN_W - 236, SCREEN_H - 60, this.protect.name, 13, '#ffe2b0');
+      this.protT = txt(this, SCREEN_W - 236, SCREEN_H - 40, '', 12, '#fff');
+    }
     this.msgG = this.add.graphics();
     this.msgT = txt(this, 24, 18, '', 16, '#f4eeee', { wordWrap: { width: SCREEN_W - 48, useAdvancedWrap: true } });
     this.drawStatus();
@@ -61,7 +69,7 @@ class BattleScene extends Phaser.Scene {
   // ───────── 그림 ─────────
   drawBg(kind) {
     const g = this.add.graphics();
-    const top = kind === 'warehouse' ? [0x15120f, 0x2a231c] : [0x070914, 0x1a1626];
+    const top = { warehouse: [0x15120f, 0x2a231c], hospital: [0x061410, 0x10241c], yard: [0x120624, 0x2a1440], bedroom: [0x140c10, 0x281820], house: [0x100a14, 0x22182a] }[kind] || [0x070914, 0x1a1626];
     for (let i = 0; i < 24; i++) { g.fillStyle(Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(top[0]), Phaser.Display.Color.ValueToColor(top[1]), 24, i).color, 1); g.fillRect(0, i * 14, SCREEN_W, 14); }
     if (kind === 'warehouse') {
       g.fillStyle(0x3a3128, 1).fillRect(0, 280, SCREEN_W, 200);
@@ -69,6 +77,27 @@ class BattleScene extends Phaser.Scene {
       g.fillStyle(0x6b5a44, 1).fillRect(40, 220, 120, 60).fillRect(480, 230, 120, 50);
       g.lineStyle(2, 0xe8e4d8, 0.5).strokeEllipse(SCREEN_W / 2, 300, 300, 50);
       g.fillStyle(0xdde6f0, 0.5).fillRect(SCREEN_W / 2 - 60, 30, 120, 6);
+    } else if (kind === 'hospital') {
+      // 초록 비상등 복도, 카펫 무늬가 번진 바닥
+      g.fillStyle(0xcfd8d0, 0.25).fillRect(0, 280, SCREEN_W, 200);
+      for (let x = 0; x < SCREEN_W; x += 48) g.fillStyle(0x0a1a12, 1).fillRect(x, 280, 2, 200);
+      for (let i = 0; i < 6; i++) g.fillStyle([0xf4b4c8, 0xfff0a8, 0xb8e4ff][i % 3], 0.35).fillRect(60 + i * 90, 300 + (i % 2) * 60, 44, 44);
+      g.fillStyle(0x2a3a30, 1).fillRect(0, 80, SCREEN_W, 8);
+      for (let i = 0; i < 4; i++) g.fillStyle(0x203028, 1).fillRect(40 + i * 160, 120, 90, 150);
+      g.fillStyle(0x30ff90, 0.8).fillRect(SCREEN_W / 2 - 30, 40, 60, 16);
+    } else if (kind === 'yard' || kind === 'house') {
+      // 크레파스로 칠한 보라 밤하늘 / 집 안
+      for (let i = 0; i < 30; i++) g.lineStyle(3, [0x5a2a8a, 0x3a1a6a, 0x7a3aa0][i % 3], 0.35).lineBetween((i * 53) % SCREEN_W, 20 + (i * 29) % 200, (i * 53) % SCREEN_W + 60, 30 + (i * 29) % 200);
+      g.fillStyle(kind === 'yard' ? 0x1a2418 : 0x3a2a1a, 1).fillRect(0, 280, SCREEN_W, 200);
+      if (kind === 'yard') { g.fillStyle(0xa8c8d8, 0.5).fillEllipse(130, 340, 180, 50); g.fillStyle(0xe8e0d0, 0.6).fillRect(470, 200, 120, 70); }
+      else for (let x = 0; x < SCREEN_W; x += 80) g.fillStyle(0xc8b878, 0.3).fillRect(x, 280, 76, 200);
+    } else if (kind === 'bedroom') {
+      // 다다미 안방, 가운데 이불과 노인
+      for (let x = 0; x < SCREEN_W; x += 90) g.fillStyle(0xb8a868, 0.35).fillRect(x, 280, 86, 200);
+      g.fillStyle(0xe8e4dc, 1).fillRoundedRect(SCREEN_W / 2 - 90, 330, 180, 90, 10);
+      g.fillStyle(0x6a6aa0, 1).fillRoundedRect(SCREEN_W / 2 - 86, 360, 172, 58, 8);
+      g.fillStyle(0xe8dccc, 1).fillCircle(SCREEN_W / 2 - 56, 350, 14);
+      g.fillStyle(0xf4f0e8, 1).fillRect(SCREEN_W / 2 - 80, 336, 46, 14);
     } else {
       for (let i = 0; i < 9; i++) { const w = 50 + (i * 37) % 60, h = 120 + (i * 53) % 110; g.fillStyle(0x0d0c16, 1).fillRect(i * 74 - 10, 280 - h, w, h); for (let k = 0; k < 6; k++) if ((i + k) % 3 === 0) g.fillStyle(0xd8b060, 0.4).fillRect(i * 74 + 4 + (k % 2) * 16, 290 - h + k * 18, 6, 8); }
       g.fillStyle(0x1b1b22, 1).fillRect(0, 280, SCREEN_W, 200);
@@ -99,7 +128,13 @@ class BattleScene extends Phaser.Scene {
     g.fillStyle(r.hp / r.max > 0.3 ? 0x3ad07a : 0xe04040, 1).fillRect(101, SCREEN_H - 45, 194 * r.hp / r.max, 8);
     g.fillStyle(0x000000, 1).fillRect(100, SCREEN_H - 30, 196, 6);
     g.fillStyle(r.gauge >= 100 ? 0xffd24a : 0x6ab0ff, 1).fillRect(101, SCREEN_H - 29, 194 * Math.min(1, r.gauge / 100), 4);
-    this.hpT.setText(`HP ${r.hp} / ${r.max}${r.buff ? '   [흘려치기 자세]' : ''}`);
+    this.hpT.setText(`HP ${r.hp} / ${r.max}${r.buff ? '   [흘려치기 자세]' : ''}${r.drowsy > 0 ? `   [졸음 ${r.drowsy}]` : ''}`);
+    if (this.protect) {
+      const P = this.protect;
+      g.fillStyle(0x000000, 1).fillRect(SCREEN_W - 236, SCREEN_H - 22, 220, 8);
+      g.fillStyle(P.hp / P.max > 0.3 ? 0xffc04a : 0xe04040, 1).fillRect(SCREEN_W - 235, SCREEN_H - 21, 218 * P.hp / P.max, 6);
+      this.protT.setText(`HP ${P.hp} / ${P.max}`);
+    }
     for (const f of this.foes) {
       f.hpG.clear();
       if (!f.alive) continue;
@@ -112,6 +147,7 @@ class BattleScene extends Phaser.Scene {
     }
   }
   say(s) {
+    if (!this.msgT || !this.msgT.active) return;   // 전투 화면이 이미 닫힘
     this.msgG.clear();
     if (!s) { this.msgT.setText(''); return; }
     this.msgT.setText(s);
@@ -158,7 +194,7 @@ class BattleScene extends Phaser.Scene {
     if (this.over || this.acting || UI.busy()) return;
     const dt = Math.min(delta, 50) / 1000, B = DATA.config.battle;
     const all = [this.reke].concat(this.foes.filter(f => f.alive));
-    for (const u of all) u.gauge += u.agi * B.atbRate * dt;
+    for (const u of all) u.gauge += u.agi * B.atbRate * dt * (u === this.reke && this.reke.drowsy > 0 ? DATA.config.drowsyRate : 1);
     this.drawStatus();
     const ready = all.filter(u => u.gauge >= 100).sort((a, b) => b.gauge - a.gauge)[0];
     if (!ready) return;
@@ -172,6 +208,7 @@ class BattleScene extends Phaser.Scene {
   async rekeTurn() {
     this.rekeTurns++;
     this.reke.buff = 0;
+    if (this.reke.drowsy > 0) { this.reke.drowsy--; if (!this.reke.drowsy) await this.line('레케의 [졸음]이 풀렸다.', 35); }
     Cooldown.battleTurn();
     for (const f of this.foes) if (f.reveal > 0) f.reveal--;
     this.drawStatus();
@@ -242,12 +279,13 @@ class BattleScene extends Phaser.Scene {
     Cooldown.start();
     const dmg = t.def.boss ? Math.round(t.max * C.yuankiBossRate) : t.hp;
     await this.hitFoe(t, dmg, true);
-    if (!t.alive && t.def.target && Game.run) Game.run.killed[t.id] = '유암귀';
+
   }
 
   async hitFoe(f, dmg, sure) {
     Audio.sfx('hit');
     f.hp = Math.max(0, f.hp - dmg);
+    if (f.prepared) f.prepDmg += dmg;
     this.popNum(f.x, f.y - 60, dmg);
     this.tweens.add({ targets: f.spr, x: f.x + 8, duration: 40, yoyo: true, repeat: 2 });
     this.drawStatus();
@@ -255,6 +293,7 @@ class BattleScene extends Phaser.Scene {
     if (f.hp <= 0) {
       if (this.troop.noKill && this.troop.noKill.includes(f.kind)) { f.hp = 1; return; }
       f.alive = false;
+      if (f.def.target && Game.run && !Game.run.killed[f.id]) Game.run.killed[f.id] = '전투';
       Audio.sfx('thud');
       this.tweens.add({ targets: [f.spr, f.nameT, f.tell], alpha: 0, duration: 500 });
       f.tell.setVisible(false);
@@ -305,7 +344,19 @@ class BattleScene extends Phaser.Scene {
         await this.trigger('prepare');
         return;
       }
-    } else f.prepared = null;
+    } else {
+      f.prepared = null;
+      // 준비 중에 큰 피해를 받으면 끊김 (interrupt: 최대 HP 의 비율)
+      if (a.interrupt && f.prepDmg >= f.max * a.interrupt) {
+        f.prepDmg = 0;
+        if (!f.next) f.next = this.chooseAction(f);
+        Audio.sfx('cancel');
+        this.tweens.add({ targets: f.spr, x: f.x - 10, duration: 60, yoyo: true, repeat: 2 });
+        await this.line(fill(a.cancelText || '{name}의 「' + a.name + '」이(가) 끊겼다!'), 60);
+        return;
+      }
+    }
+    f.prepDmg = 0;
     if (!f.next) f.next = this.chooseAction(f);
     if (!a) { await this.line(`${f.name}은(는) 가만히 있다.`, 30); return; }
     if (a.escape) {
@@ -319,6 +370,28 @@ class BattleScene extends Phaser.Scene {
     }
     await this.line(fill(a.text || `${f.name}의 ${a.name}!`), 34);
     const r = this.reke;
+    // 회복 (되새김) + 지켜야 할 사람의 비명
+    if (a.heal) {
+      const v = Math.round(f.max * a.heal);
+      f.hp = Math.min(f.max, f.hp + v);
+      Audio.sfx('squelch');
+      this.popNum(f.x, f.y - 60, '+' + v, '#7aff9a');
+      if (a.scream && this.protect) { await this.hurtProtect(a.scream, f, a.screamText); }
+      this.drawStatus();
+      if (!a.power) return;
+    }
+    // 상태 이상 ([졸음] 등). 흘려치기 자세면 상태 이상까지 막음
+    if (a.status) {
+      if (r.buff) { Audio.sfx('cancel'); r.buff = 0; this.popNum(160, SCREEN_H - 120, '흘림', '#9fd8ff'); await this.line('레케가 자세를 낮춰 흘려 넘겼다. [졸음]에 걸리지 않았다!', 55); return; }
+      if (a.status === 'drowsy') { r.drowsy = DATA.config.drowsyTurns; Audio.sfx('hiss'); this.drawStatus(); await this.line(`레케가 [졸음]에 걸렸다. 움직임이 느려진다… (${r.drowsy}턴)`, 55); }
+      if (!a.power) return;
+    }
+    // 전체 공격: 지켜야 할 사람에게도 닿음. 흘려치기 자세면 레케가 막아섬
+    if (a.all && this.protect) {
+      if (r.buff) { await this.line(`레케가 ${this.protect.name} 앞을 막아섰다!`, 40); }
+      else await this.hurtProtect(a.protectPower || a.power || 1, f);
+      if (this.over) return;
+    }
     this.tweens.add({ targets: f.spr, y: f.y + 14, duration: 90, yoyo: true });
     const ev = r.evade + r.buff;
     if (!a.sure && Math.random() < ev) {
@@ -338,12 +411,25 @@ class BattleScene extends Phaser.Scene {
     await UI.wait(30);
   }
 
+  async hurtProtect(power, f, text) {
+    const P = this.protect;
+    const dmg = Battle.damage(f.atk, power, P.def);
+    P.hp = Math.max(0, P.hp - dmg);
+    Audio.sfx('moan');
+    this.popNum(SCREEN_W - 126, SCREEN_H - 90, dmg, '#ffc0a0');
+    this.drawStatus();
+    await this.line(text || `${P.name}이(가) 신음한다…`, 40);
+    if (P.hp <= 0 && !this.over) { this.over = true; await this.line(`${P.name}의 숨이 꺼져 간다…`, 80); this.finish(3); }
+  }
+
   async checkEnd() {
     if (this.over) return;
     const r = this.reke;
     if (r.hp <= 0) { this.over = true; await this.line('레케가 쓰러졌다…', 80); this.finish(2); return; }
     if (this.foes.every(f => !f.alive)) {
       this.over = true;
+      // 표적을 전투로 쓰러뜨림 (마지막 한 방이 무엇이었든)
+      for (const f of this.foes) if (f.def.target && Game.run && !Game.run.targetFled && !Game.run.killed[f.id]) Game.run.killed[f.id] = '전투';
       await this.trigger('win');
       const fled = this.foes.some(f => f.def.target && Game.run && Game.run.targetFled);
       await this.line(fled ? '전투가 끝났다. …표적은 이미 없다.' : '전투에서 이겼다.', 60);

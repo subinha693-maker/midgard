@@ -12,4 +12,9 @@ const DATA_FILES = [
   'data/tiles.js',       // 타일 시트, 글자 → 타일, 소품
   'data/maps/stage1_alley.js',
   'data/script/ch1_s1.js',
+  'data/maps/stage2_hospital.js',   // 스테이지 2 (1층·비상계단·5층·편의점 앞)
+  'data/maps/stage3_house.js',      // 스테이지 3 (마당·바뀌는 집·안방) + 1장 엔딩 의무실
+  'data/script/ch1_s2.js',
+  'data/script/ch1_s3.js',
+  'data/script/ch1_end.js',
 ];

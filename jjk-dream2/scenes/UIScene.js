@@ -20,6 +20,14 @@ class UIScene extends Phaser.Scene {
     this.hudG = this.add.graphics();
     this.hudText = txt(this, 14, 10, '', 14, '#f3dede', { lineSpacing: 3, stroke: '#000', strokeThickness: 3 });
     this.hud.add([this.hudG, this.hudText]).setVisible(false);
+    // HUD 아래 줄: 「교대 03:00」 「경계 — 병동 전체」 (스테이지가 매 프레임 알려 줌)
+    this.liveT = txt(this, 14, 0, '', 14, '#ffd27a', { lineSpacing: 3, stroke: '#000', strokeThickness: 3 }).setDepth(10);
+    this.liveKey = '';
+    // 노인의 숨소리 파형 (화면 아래)
+    this.breathG = this.add.graphics().setDepth(12);
+    this.breathT = txt(this, 0, 0, '', 12, '#e8e0f0', { stroke: '#000', strokeThickness: 3 }).setDepth(12).setOrigin(0, 1);
+    this.breathHist = [];
+    this.breathShown = false;
     // 유암귀 아이콘 (오른쪽 위)
     this.yIcon = this.add.container(SCREEN_W - 40, 36).setDepth(11).setVisible(false);
     this.yG = this.add.graphics();
@@ -311,11 +319,11 @@ class UIScene extends Phaser.Scene {
 
   // 화면 왼쪽 위 스테이지 표시 { name, target, cond }  / null 이면 숨김
   // 전투·결과 화면 동안 잠깐 숨김
-  hideHud(on) { this.hud.setVisible(!on && !!this.hudInfo); }
+  hideHud(on) { this.hudHidden = !!on; this.hud.setVisible(!on && !!this.hudInfo); }
   hudStage(h) {
     this.hudInfo = h;
     if (!h) { this.hud.setVisible(false); return; }
-    const lines = [h.name, h.target ? `표적: ${h.target}` : null, h.cond ? `조건: ${h.cond}` : null].filter(Boolean);
+    const lines = [h.name, h.target ? `표적: ${h.target}` : null, h.goal ? `목표: ${h.goal}` : null, h.cond ? `조건: ${h.cond}` : null].filter(Boolean);
     this.hudText.setText(lines.join('\n'));
     this.hudG.clear();
     this.hudG.fillStyle(0x000000, 0.45).fillRect(6, 6, this.hudText.width + 18, this.hudText.height + 10);
@@ -339,6 +347,32 @@ class UIScene extends Phaser.Scene {
   alarm(on) { this.alarmOn = on; this.alarmG.setVisible(on); }
 
   drawHud(dt) {
+    // HUD 아래 줄
+    const st = window.Stage && Stage.ready ? Stage : null;
+    const live = st && this.hud.visible && !this.hudHidden ? st.liveLines() : [];
+    const key = live.join('\n');
+    if (key !== this.liveKey) { this.liveKey = key; this.liveT.setText(key); }
+    this.liveT.setVisible(!!key).setY(this.hudInfo ? this.hudText.height + 22 : 10);
+    // 숨소리 파형
+    const bg = this.breathG; bg.clear();
+    const showB = st && st.breath && this.breathShown && !this.hudHidden && !(window.Battle && Battle.active);
+    this.breathT.setVisible(!!showB);
+    if (showB) {
+      const b = st.breath, x0 = SCREEN_W / 2 - 150, y0 = SCREEN_H - 34, w = 300, h = 26;
+      if (!UI.busy() && !Script.running) { this.breathHist.push({ a: st.breathAmp(this.frame / 60), ph: b.phase }); if (this.breathHist.length > 150) this.breathHist.shift(); }
+      bg.fillStyle(0x000000, 0.55).fillRect(x0 - 6, y0 - h - 4, w + 12, h * 2 + 8);
+      bg.lineStyle(1, 0x6a5a7a, 0.8).strokeRect(x0 - 6, y0 - h - 4, w + 12, h * 2 + 8);
+      const n = this.breathHist.length;
+      for (let i = 1; i < n; i++) {
+        const p = this.breathHist[i], q = this.breathHist[i - 1];
+        const col = p.ph === 'scream' ? 0xff3a4a : p.ph === 'toss' ? 0xffc04a : 0x8ad0ff;
+        const xa = x0 + w - (n - i) * 2, xb = xa - 2;
+        const sa = Math.sin(i * 0.9) * p.a * h, sb = Math.sin((i - 1) * 0.9) * q.a * h;
+        bg.lineStyle(2, col, 1).lineBetween(xb, y0 + sb, xa, y0 + sa);
+      }
+      const name = { calm: '잠잠함', toss: '뒤척임', scream: '비명' }[b.phase];
+      this.breathT.setText(`숨소리 — ${name}`).setPosition(x0, y0 - h - 6).setColor(b.phase === 'scream' ? '#ff6a7a' : b.phase === 'toss' ? '#ffd27a' : '#bfe4ff');
+    }
     if (this.alarmOn) {
       const a = 0.35 + 0.25 * Math.sin(this.frame / 6);
       const g = this.alarmG; g.clear();
@@ -534,6 +568,81 @@ class UIScene extends Phaser.Scene {
       ctx.beginPath(); ctx.ellipse(x - 20, y, 62, 46, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }, dur);
+  }
+
+  // ───────── 꿈 조각 클로즈업 (대본 3-5) ─────────
+  // { fragment: "carousel" } 정지 화면 + 짧은 페이드 / state: "look" (교실의 소년이 고개를 돌림) / shatter: true 깨짐 / false 닫기
+  async fragment(kind, opts = {}) {
+    const old = this.fragC;
+    if (kind === false || kind === null || opts.shatter) {
+      if (!old) return;
+      this.fragC = null;
+      if (opts.shatter) {
+        Audio.sfx('shatter');
+        const pieces = [];
+        for (let i = 0; i < 18; i++) {
+          const g = this.add.graphics().setDepth(46);
+          const cx = old.x + (i % 6 - 2.5) * 66, cy = old.y + (Math.floor(i / 6) - 1) * 90;
+          g.fillStyle(0xe8f0ff, 0.85).fillTriangle(cx - 30, cy - 20, cx + 32, cy - 36, cx + 10, cy + 40);
+          pieces.push(g);
+          this.tweens.add({ targets: g, x: (Math.random() - 0.5) * 300, y: 260 + Math.random() * 200, angle: (Math.random() - 0.5) * 200, alpha: 0, duration: 900 + Math.random() * 400, ease: 'Quad.in', onComplete: () => g.destroy() });
+        }
+        this.cameras.main.flash(120, 255, 255, 255);
+      }
+      this.tweens.add({ targets: old, alpha: 0, duration: opts.shatter ? 120 : 400, onComplete: () => { old.destroy(); if (old.texKey && this.textures.exists(old.texKey)) this.textures.remove(old.texKey); } });
+      await this.wait(opts.shatter ? 70 : 26);
+      return;
+    }
+    // 진짜 그림이 있으면(data/assets.js fragments) 그것, 없으면 대체 그림
+    const W = 420, H = 280;
+    let key = 'frag_' + kind;
+    if (!this.textures.exists(key)) {
+      key = 'fragpaint_' + kind + '_' + (opts.state || '') + '_' + this.frame;
+      const ct = this.textures.createCanvas(key, W, H);
+      Art.paint(kind, ct.getContext(), W, H, { t: 9, st: 0, state: opts.state || 'idle' });
+      ct.refresh();
+    }
+    const c = this.add.container(SCREEN_W / 2, SCREEN_H / 2 - 40).setDepth(45).setAlpha(0);
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.6).fillRect(-W / 2 - 16, -H / 2 - 16, W + 32, H + 32);
+    g.lineStyle(2, 0xdfe8ff, 0.7).strokeRect(-W / 2 - 4, -H / 2 - 4, W + 8, H + 8);
+    const im = this.add.image(0, 0, key).setDisplaySize(W, H);
+    c.add([g, im]);
+    c.texKey = key.startsWith('fragpaint_') ? key : null;
+    if (opts.text) c.add(txt(this, 0, H / 2 + 26, opts.text, 14, '#dfe8ff', { align: 'center' }).setOrigin(0.5));
+    this.fragC = c;
+    c.setScale(0.6);
+    Audio.sfx('clue');
+    this.tweens.add({ targets: c, alpha: 1, scale: 1, duration: 600, ease: 'Sine.out' });
+    if (old) this.tweens.add({ targets: old, alpha: 0, duration: 400, onComplete: () => { old.destroy(); if (old.texKey && this.textures.exists(old.texKey)) this.textures.remove(old.texKey); } });
+    await this.wait(opts.time || 40);
+  }
+  // 빛 조각이 쏟아짐 (프레임)
+  shards(frames = 120, opts = {}) {
+    const list = Array.from({ length: 50 }, () => ({ x: Math.random() * SCREEN_W, y: -Math.random() * SCREEN_H, v: 40 + Math.random() * 90, r: 2 + Math.random() * 5, h: Math.random() * 360, s: Math.random() * 6 }));
+    const p = FX.add((ctx, t) => {
+      for (const q of list) {
+        const y = q.y + q.v * t * 1.6, x = q.x + Math.sin(t * 2 + q.s) * 14;
+        ctx.save(); ctx.translate(x, y % (SCREEN_H + 20)); ctx.rotate(t + q.s);
+        ctx.fillStyle = `hsla(${q.h},80%,85%,${0.55 + 0.35 * Math.sin(t * 5 + q.s)})`;
+        ctx.beginPath(); ctx.moveTo(0, -q.r * 1.6); ctx.lineTo(q.r, 0); ctx.lineTo(0, q.r * 1.6); ctx.lineTo(-q.r, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }, frames / 60);
+    return opts.wait === false ? Promise.resolve() : p;
+  }
+
+  // ───────── 장 끝 (대본 1장 엔딩 마지막) ─────────
+  // 「청춘주술록 2」「1장 — 잠든 사람들, 끝.」 → 오르골 → 「2장 — 증인」 → 준비 중. 영구 플래그 1장_클리어
+  async chapterEnd(opts = {}) {
+    Flags.set(opts.flag || '1장_클리어', true);
+    this.hudStage(null); this.showYuanki(false); this.alarm(false);
+    Audio.bgm(null);
+    await this.card(opts.lines || ['청춘주술록 2', '1장 — 잠든 사람들, 끝.'], { fadeIn: true, keep: true, each: 120, hold: 90 });
+    Audio.sfx('orgel');
+    await this.wait(150);
+    await this.card([opts.next || '2장 — 증인'], { keep: true, size: 26, hold: 80 });
+    await this.comingSoon(opts.next || '2장 — 증인', { sub: '준비 중' });
   }
 
   // 「STAGE 2 — 잠든 병동」 준비 중

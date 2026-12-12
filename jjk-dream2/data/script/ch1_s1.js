@@ -433,6 +433,5 @@ DATA.script.ch1_s1_after = [
   { say: '이지치', text: '(혼잣말) …인사 정도는 해 주셔도 될 텐데.' },
   { say: '이지치', text: '(혼잣말) …방금, 화나신 건가?' },
   { fade: 'out', time: 60 },
-  { comingSoon: 'STAGE 2 — 잠든 병동', sub: '준비 중' },
-  { title: true },
+  { stage: 'stage2' },
 ];

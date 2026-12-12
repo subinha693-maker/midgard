@@ -9,10 +9,11 @@ const Script = {
   get running() { return this.depth > 0; },
 
   async run(id) {
-    const list = DATA.script[id];
+    // 장면 ID 또는 동작 목록(배열)을 바로
+    const list = Array.isArray(id) ? id : DATA.script[id];
     if (!list) { Loader.warn(`장면 "${id}" 이(가) 없습니다 (data/script 확인)`); return; }
     this.depth++;
-    const prev = this.current; this.current = id;
+    const prev = this.current; this.current = Array.isArray(id) ? (prev || '(동작 목록)') : id;
     try { await this.exec(list); }
     catch (e) { Loader.report(`장면 <b>${id}</b> 실행 중 오류: ${e.message}`); console.error(e); }
     finally {
@@ -141,6 +142,7 @@ const Script = {
     async battle(a) {
       const r = await Battle.start(a.battle, a);
       Flags.set('전투결과', r);
+      if (r === 3) { Game.harmCivilian(true); this.stopFlag = true; return; }   // 지켜야 할 사람이 쓰러짐
       if (r === 2 && !a.lose) this.stopThen(() => Stage.fail('battle'));
     },
     async result(a) { await Result.show(); },
@@ -149,5 +151,36 @@ const Script = {
     async comingSoon(a) { await UI.comingSoon(a.comingSoon, a); },
     async title(a) { this.stopThen(() => StoryScene.toTitle()); },
     async end(a) { this.stopFlag = true; },
+
+    // ── 스테이지 2·3 ──
+    async mapGo(a) { const s = this.stage(); if (s) await s.changeMap(a.mapGo, a.at, a.dir); },
+    async objective(a) {
+      const h = Object.assign({}, UI.hudInfo || {}, { goal: a.objective });
+      UI.hudStage(h);
+      if (a.notice !== false) UI.notice(`목표 변경: 「${a.objective}」`);
+    },
+    async alertAll(a) { if (Game.run) Game.run.alertAll = a.alertAll || null; },
+    async dreamTiles(a) { const s = this.stage(); if (s) s.setDream(a.dreamTiles, a); },
+    async overlay(a) { const s = this.stage(); if (s) await s.overlay(a.overlay, a); },
+    async unravel(a) { const s = this.stage(); if (s) await s.unravel(a.unravel); },
+    async fragment(a) { await UI.fragment(a.fragment, a); },
+    async shards(a) { await UI.shards(a.shards === true ? 120 : a.shards, a); },
+    async breathWave(a) { const s = this.stage(); if (s) s.setBreath(a.breathWave); },
+    async giveItem(a) { Game.state.items[a.giveItem] = (Game.state.items[a.giveItem] || 0) + (a.n || 1); },
+    async takeItem(a) { Game.state.items[a.takeItem] = Math.max(0, (Game.state.items[a.takeItem] || 0) - (a.n || 1)); },
+    async chapterEnd(a) { await UI.chapterEnd(a); this.stopThen(() => StoryScene.toTitle()); },
+    async timer(a) {
+      if (!Game.run) return;
+      Game.run.timers = (Game.run.timers || []).filter(t => t.id !== a.timer);
+      if (a.stop) return;
+      const sec = typeof a.sec === 'string' ? DATA.config[a.sec] : a.sec;
+      Game.run.timers.push({ id: a.timer, label: a.label || '', remain: sec, script: a.script || null });
+    },
+    async clock(a) { if (Game.run) Game.run.clock = clockSec(a.clock); },
+    async detect(a) { const s = this.stage(); if (!s) return; const e = s.resolveEnemy(a.detect); if (e) { this.stopFlag = true; s.detect(e); } },
+    async walkers(a) { const s = this.stage(); if (s) s.walkersCmd(a.walkers, a.near); },
+    async hideBody(a) { const s = this.stage(); if (s) s.hideBody(); },
+    async room(a) { const s = this.stage(); if (s) s.gotoRoom(a.room); },
+    async edgeWave(a) { if (Game.run) Game.run.edgeWave = !!a.edgeWave; },
   },
 };

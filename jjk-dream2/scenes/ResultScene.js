@@ -3,29 +3,21 @@ class ResultScene extends Phaser.Scene {
   constructor() { super('Result'); }
   init(d) { this.args = d; }
   async create() {
-    const { res, ms } = this.args, c = res.ctx, st = res.st;
+    const { res, ms } = this.args, st = res.st;
     UI.hideHud(true); UI.showYuanki(false);
     this.events.on('shutdown', () => UI.hideHud(false));
     this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x050205, 0.94).setOrigin(0);
     const g = this.add.graphics();
     g.fillStyle(0xb8293a, 1).fillRect(40, 92, SCREEN_W - 80, 2);
     this.add.text(SCREEN_W / 2, 56, `${st.name}  CLEAR`, { fontFamily: SERIF, fontSize: '30px', color: '#ffffff', resolution: 2 }).setOrigin(0.5);
-    const forced = Game.run.forced ? ` (강제 ${Game.run.forced}회는 평가에서 뺌)` : '';
-    const rows = [
-      ['처단', res.kills.length ? res.kills.join(', ') : '—'],
-      ['발각 횟수', `${c.발각}${forced}`],
-      ['체술 처리', `${c.체술} / ${c.사람적}`],
-      ['단서', `${res.got.map(id => (DATA.clues[id] || {}).name || id).join(', ') || '없음'} (${c.단서} / ${c.단서전체})`],
-      ['일반인', c.일반인무사 ? '무사' : '피해 있음'],
-      ['소요 시간', Result.fmtTime(ms)],
-    ];
+    const rows = Result.rows(res, ms);
     let y = 116;
     const items = [];
     for (const [k, v] of rows) {
       const a = txt(this, 70, y, k, 16, '#d9a0a8').setAlpha(0);
       const b = txt(this, 210, y, v, 16, '#f4eeee', { wordWrap: { width: 380, useAdvancedWrap: true } }).setAlpha(0);
       items.push([a, b]);
-      y += Math.max(34, b.height + 14);
+      y += Math.max(rows.length > 6 ? 28 : 34, b.height + (rows.length > 6 ? 8 : 14));
     }
     for (const [a, b] of items) { this.tweens.add({ targets: [a, b], alpha: 1, duration: 250 }); Audio.sfx('cursor'); await UI.wait(14); }
     await UI.wait(20);

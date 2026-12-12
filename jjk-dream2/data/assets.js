@@ -7,12 +7,12 @@ DATA.assets = {
     a3: 'assets/tilesets/A3_buildings.png',     // 건물 지붕·벽 (자동 이음)
     st: 'assets/tilesets/B_street.png',         // 거리 소품: 자판기·우체통·셔터·네온·철망
     of: 'assets/tilesets/B_office.png',         // 사무 소품: 나무 깔판(팔레트)·의자·휴지통
-    hos: 'assets/tilesets/B_hospital.png',      // (스테이지 2 병원용)
+    hos: 'assets/tilesets/B_hospital.png',      // 병원 소품: 침대·링거·휠체어·커튼·접수대 (스테이지 2·엔딩)
     roof: 'assets/tilesets/B_roofs_eu.png',     // (예비)
     a3b: 'assets/tilesets/A3_brick.png',        // (예비) 벽돌 건물
-    a4w: 'assets/tilesets/A4_white.png',        // (예비) 흰 벽
-    a5f: 'assets/tilesets/A5_fantasy.png',      // (예비)
-    a5w: 'assets/tilesets/A5_white.png',        // (예비)
+    a4w: 'assets/tilesets/A4_white.png',        // 흰 벽 (병원·의무실)
+    a5f: 'assets/tilesets/A5_fantasy.png',      // 풀·흙·다다미·붉은 카펫·나무 바닥·돌 (스테이지 3 집)
+    a5w: 'assets/tilesets/A5_white.png',        // 흰 바닥 (병원)
   },
   // 걷는 그림 (32×32 칸, 한 사람 = 가로 3 × 세로 4). cols = 시트 가로 칸 수
   characters: {
@@ -32,6 +32,25 @@ DATA.assets = {
     tree: 'assets/enemies/tree_curse.png',        // (나중 스테이지)
     centaur: 'assets/enemies/centaur_curse.png',  // (나중 스테이지)
   },
+  // 스테이지 2·3 주령 그림. 파일을 넣고 줄 앞의 // 를 지우면 대체 그림 대신 그 파일을 씀
+  //  필드 그림 = 이름 그대로, 전투 그림 = 'bt_' + 이름 (예: nm_soldier / bt_nm_soldier)
+  creatures: {
+    // nightmare: 'assets/enemies/nightmare.png',             // 병원 악몽 주령 (아이 그림처럼 삐뚤빼뚤)
+    // nm_soldier: 'assets/enemies/nm_soldier.png',           // 낡은 군복 형체
+    // nm_dog: 'assets/enemies/nm_dog.png',                   // 머리 셋 달린 개
+    // nm_child: 'assets/enemies/nm_child.png',               // 얼굴 없는 아이
+    // nm_mourner: 'assets/enemies/nm_mourner.png',           // 조문객
+    // mushokki: 'assets/enemies/mushokki.png',               // 몽식귀 (필드, 천장)
+    // bt_mushokki: 'assets/enemies/mushokki_battle.png',     // 몽식귀 (전투)
+    // mushokki_clone: 'assets/enemies/mushokki_clone.png',   // 분신
+  },
+  // 꿈 조각 그림 (420×280 정도). 없으면 systems/Art.js 가 그린 대체 그림
+  fragments: {
+    // carousel: 'assets/fragments/fragment_carousel.png',    // 507호의 회전목마
+    // funeral: 'assets/fragments/fragment_funeral.png',      // 얼굴 없는 영정
+    // shinjuku: 'assets/fragments/fragment_shinjuku.png',    // 무너진 신주쿠, 하늘의 손
+    // classroom: 'assets/fragments/fragment_classroom.png',  // 6월의 교실 (state 'look' 은 대체 그림만)
+  },
   // 미리 칠해서 만드는 그림 { 새 이름: { from, color, scale } }
   derived: {
     mud_battle: { from: 'bt_serpent', color: 'rgba(14,8,10,0.78)', scale: 0.9 },
@@ -50,6 +69,17 @@ DATA.assets = {
     billboard: 'assets/props/billboard.png',
     car: 'assets/props/black_car.png',
     title_bg: 'assets/title/title_bg.png',
+    // 스테이지 2·3·엔딩
+    guard: 'assets/characters/guard.png',               // 병원 경비원 (지금은 npc 시트)
+    nurse: 'assets/characters/nurse.png',               // 간호사
+    sleepwalker: 'assets/characters/sleepwalker.png',   // 몽유 환자 (환자복)
+    maiko: 'assets/characters/maiko.png',               // 507호 마이코 (누운 모습)
+    fumi: 'assets/characters/fumi.png',                 // 오다기리 후미
+    genzai: 'assets/characters/genzai.png',             // 오다기리 겐사이 (누운 모습)
+    ieiri: 'assets/characters/ieiri.png',               // 이에이리 쇼코
+    megumi: 'assets/characters/megumi.png',             // 후시구로 메구미 (침대)
+    carousel_bg: 'assets/props/carousel_overlay.png',   // 겹쳐 비치는 놀이공원 (overlay 'carousel')
+    ribbon: 'assets/props/red_ribbon.png',              // 빨간 리본
   },
   // 소리: 파일을 넣고 later 를 file 로 바꾸면 그 파일을 씀. 지금은 합성음
   sounds: {
